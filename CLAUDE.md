@@ -7,7 +7,7 @@ Użytkownik pisze po polsku – odpowiadaj po polsku. Przy dłuższej pracy poda
 ## Fabuła i zasady (ustalone z użytkownikiem)
 - Świat fantasy, tajemniczy ale pozytywny, humor przez motyw sraczki.
 - 3 koty do wyboru: **Szprotek** (szary, żółte świecące oczy), **Fuzia** (czarna, fioletowe świecące oczy), **Kłaczek** (rudo-kremowy – grafika użytkownika, zielone świecące oczy).
-- Umiejętności: **Szprotek** zryw (Shift/X/K; w trakcie zrywu dotknięcie usypia grzybki, ale nie duszki), **Fuzia** drugi skok w locie, **Kłaczek** szybowanie (przytrzymany skok). Tylko ułatwiają – każda kraina i każda złota rybka jest osiągalna bez nich (`osiagalnosc.js`).
+- Umiejętności: **Szprotek** zryw (Shift/X/K; w trakcie zrywu dotknięcie usypia grzybki, ale nie duszki), **Fuzia** cienista postać (te same klawisze; 1 s przenika przez stworki, ciernie i bagno, odnawia się 3 s – `SHADOW_TIME`, `SHADOW_COOLDOWN`; przepaść i chmura nadal groźne), **Kłaczek** szybowanie (przytrzymany skok). Tylko ułatwiają – każda kraina i każda złota rybka jest osiągalna bez nich (`osiagalnosc.js`).
 - Finał po krainie 5: **Wielka Ucieczka** (`LEVELS[5]`, `escape: true`, grafika krainy 5) – ekran sam jedzie, z lewej goni zielona chmura, metą jest Złota Kuweta (`G`). Bez bossa (decyzja użytkownika).
 - Mapa krain, gwiazdki (ukończenie / czas `par` / bez wpadek), 3 ukryte złote rybki na krainę (`Z`, komplet 15 = korony), 12 odznak. Rekord = suma najlepszych wyników krain.
 - Nowe elementy: Las sprężynki `S`, Jaskinie kruszące się kamienie `=`, Ruiny ruchome płyty (`movers`), Chmury wiatr (`winds`), Zachód wszystko naraz.

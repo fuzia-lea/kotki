@@ -446,7 +446,7 @@ function drawHelp(ctx, t) {
     ['Sterowanie', '#ffe36b'],
     ['← → lub A D – bieg   ·   Spacja / ↑ / W – skok (dłużej = wyżej)', '#fff'],
     ['P lub Esc – pauza   ·   M – dźwięk   ·   F – pełny ekran   ·   działa też pad i dotyk', '#fff'],
-    ['Szprotek: zryw (Shift), usypia grzybki   ·   Fuzia: drugi skok w locie   ·   Kłaczek: przytrzymaj skok i szybuj', '#d9c2ff'],
+    ['Shift – Szprotek: zryw, usypia grzybki   ·   Fuzia: cień   ·   Kłaczek: przytrzymaj skok', '#d9c2ff'],
     ['Zasady', '#ffe36b'],
     ['Zbierz wymaganą liczbę smaczków – kotek urośnie i przejdzie do następnej krainy.', '#fff'],
     [`Zielony, śmierdzący smaczek = sraczka! Masz ${DIARRHEA_TIME} s, żeby dobiec do kuwety.`, '#c9f59a'],

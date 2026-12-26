@@ -64,7 +64,7 @@ G.cat.placeAt(lit.x + lit.w / 2, lit.y + lit.h); step(2); assert(G.litterT > 1);
 step(200); assert(G.diarrhea === 0 && G.score - s0 === 50);
 ok('sraczka: spóźnienie cofa do kamienia, kuweta daje +50');
 
-// 4) Umiejętności: Szprotek leci dalej, Fuzia skacze wyżej, Kłaczek opada wolniej
+// 4) Umiejętności: Szprotek leci dalej, Fuzia przenika jako cień, Kłaczek opada wolniej
 function jumpWith(ci, act) {
   G.catIndex = ci; loadLevel(0); setState('play'); G.enemies.length = 0; step(30);
   Input.pressed.jump = true; Input.held.jump = true;
@@ -75,10 +75,9 @@ function jumpWith(ci, act) {
 }
 const base = jumpWith(0, () => {});
 const dash = jumpWith(0, n => { if (n === 40) Input.pressed.ability = true; });
-const dbl = jumpWith(1, n => { if (n === 40) Input.pressed.jump = true; });
 const gli = jumpWith(2, () => {});
-assert(dash.dx > base.dx + 50, 'zryw'); assert(dbl.up > base.up * 1.4, 'podwójny skok'); assert(gli.time > base.time * 1.8, 'szybowanie');
-ok(`umiejętności: zryw +${Math.round(dash.dx - base.dx)} px, podwójny skok ${(dbl.up / 32).toFixed(1)} kafelka, szybowanie ${gli.time.toFixed(1)} s`);
+assert(dash.dx > base.dx + 50, 'zryw'); assert(gli.time > base.time * 1.8, 'szybowanie');
+ok(`umiejętności: zryw +${Math.round(dash.dx - base.dx)} px, szybowanie ${gli.time.toFixed(1)} s`);
 
 // Zryw usypia grzybki, ale nie duszki; zwykły bieg w grzybka to wpadka
 function runInto(kind, withDash) {
@@ -97,6 +96,26 @@ assert.deepEqual({ ...runInto('grzybek', true) }, { asleep: true, fails: 0, pts:
 assert.equal(runInto('grzybek', false).fails, 1);
 assert.equal(runInto('duszek', true).fails, 1);
 ok('zryw Szprotka usypia grzybki (+25), duszki i zwykły bieg to nadal wpadka');
+
+// Cień Fuzi: przebiega przez ciernie i stworka, potem się odnawia; w przepaść nadal się spada
+function shadowRun(use) {
+  G.catIndex = 1; loadLevel(0); setState('play');
+  const e = G.enemies.find(q => 'variant' in q); G.enemies = [e]; e.update = () => {};
+  const h = G.level.hazards.find(q => q.kind === 'thorns');
+  G.cat.placeAt(h.x - 20, 12 * 32); step(10);
+  e.x = h.x + 70; e.y = 12 * 32 - e.h;
+  Input.held.right = true; if (use) Input.pressed.ability = true;
+  step(110); Input.held.right = false;
+  return { fails: G.fails, passed: G.cat.x > e.x + e.w, asleep: e.asleep };
+}
+assert.deepEqual({ ...shadowRun(true) }, { fails: 0, passed: true, asleep: false });
+assert.equal(shadowRun(false).fails, 1);
+shadowRun(true); step(30); assert(G.cat.shadowT === 0 && G.cat.shadowCd > 2);
+Input.pressed.ability = true; step(1); assert.equal(G.cat.shadowT, 0, 'moc musi się odnowić');
+step(370); Input.pressed.ability = true; step(1); assert(G.cat.shadowT > 0.9);
+render();
+G.cat.placeAt(15.9 * 32, 14 * 32); Input.pressed.ability = true; step(60); assert(G.fails >= 1, 'przepaść');
+ok('cień Fuzi przenika przez ciernie i stworki, odnawia się 3 s, przepaść nadal groźna');
 
 // 5) Elementy krain
 G.catIndex = 0; loadLevel(1); setState('play'); G.enemies.length = 0;

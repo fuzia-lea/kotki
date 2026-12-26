@@ -57,7 +57,7 @@ body.touch:not(.playing) .pad { display: none; }
 }
 body.touch:not(.playing) #tPause { display: none; }
 
-/* zryw ma tylko Szprotek */
+/* przycisk umiejętności: Szprotek i Fuzia (Kłaczek szybuje przyciskiem skoku) */
 #tDash { display: none; }
 body.dash #tDash { display: block; }
 

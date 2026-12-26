@@ -48,7 +48,10 @@ function setState(s) {
   G.state = s;
   G.stateT = 0;
   document.body.classList.toggle('playing', s === 'play');
-  document.body.classList.toggle('dash', CATS[G.catIndex].ability === 'dash');
+  // dotykowy przycisk umiejętności: błyskawica (zryw) albo księżyc (cień)
+  const ab = CATS[G.catIndex].ability, btn = document.getElementById('tDash');
+  document.body.classList.toggle('dash', ab === 'dash' || ab === 'shadow');
+  if (btn) btn.textContent = ab === 'shadow' ? '☾' : '⚡\uFE0E';
   const inLevel = ['card', 'play', 'grow', 'result', 'pause'].includes(s);
   if (s === 'end') Music.play('final');
   else if (inLevel) Music.play(LEVELS[G.levelIndex].muzyka);
@@ -319,7 +322,7 @@ function stomp(e) {
   const c = G.cat;
   c.vy = -c.phys.jumpV * (Input.held.jump ? 0.85 : 0.55);   // trzymany skok = wyższe odbicie
   c.launched = true;
-  c.airJump = true; c.airDash = true;
+  c.airDash = true;
   lull(e);
 }
 
@@ -379,9 +382,10 @@ function updatePlay(dt) {
   if (c.idleT > 10) achieve('drzemka');
   for (const f of c.fx) {
     if (f === 'dash') { burst(c.cx - c.facing * c.w * 0.5, c.y + c.h / 2, '#fff3b0', 8, 90); shake(1.5); }
-    else { for (let k = 0; k < 10; k++) G.particles.push({ x: c.cx + (k - 4.5) * c.w * 0.1, y: c.bottom, vx: (k - 4.5) * 14, vy: 25, life: 0.45, max: 1, color: '#c99bff', size: 2.5 }); }
+    else burst(c.cx, c.y + c.h / 2, '#a86bff', 18, 110);
   }
   c.fx.length = 0;
+  if (c.shadowT > 0 && Math.random() < dt * 40) G.particles.push({ x: c.cx + (Math.random() - 0.5) * c.w, y: c.y + Math.random() * c.h, vx: -c.vx * 0.15, vy: -15, life: 0.6, max: 1, color: '#7d3fe0', size: 2.5 });
   if (c.dashT > 0) c.trail.push({ x: c.cx, y: c.bottom, f: c.facing, life: 0.22 });
   for (const q of c.trail) q.life -= dt;
   while (c.trail.length && c.trail[0].life <= 0) c.trail.shift();
@@ -392,7 +396,7 @@ function updatePlay(dt) {
     if (c.vy > 0 && c.prevBottom <= sp.y + 8 && overlap(c, sp)) {
       c.y = sp.y - c.h;
       c.vy = -Math.sqrt(2 * c.phys.gravity * (c.phys.jumpTiles + 3) * TILE);
-      c.launched = true; c.airJump = true; c.airDash = true; c.onGround = false;
+      c.launched = true; c.airDash = true; c.onGround = false;
       c.sy = 1.22; c.syV = 0;
       sp.hit(); Sfx.spring();
       burst(sp.x + sp.w / 2, sp.y, '#a6f4ff', 10, 110);
@@ -488,7 +492,7 @@ function updatePlay(dt) {
   }
 
   // przeszkody
-  if (c.invuln <= 0) {
+  if (c.invuln <= 0 && c.shadowT <= 0) {
     for (const hz of level.hazards) {
       if (overlap(c.hurt, hz)) { fail(hz.kind === 'thorns' ? 'Au, ciernie!' : 'Plusk!'); return; }
     }
@@ -496,6 +500,7 @@ function updatePlay(dt) {
 
   // stworki
   for (const e of G.enemies) {
+    if (c.shadowT > 0) break;                    // cień przenika przez stworki
     if (e.asleep || !overlap(c, e)) continue;
     if (c.vy > 0 && c.prevBottom <= e.y + 8) stomp(e);
     else if (c.dashT > 0 && e instanceof Mushroom) lull(e);   // zryw Szprotka usypia grzybki (duszków nie)
@@ -791,6 +796,13 @@ function renderWorld() {
       // bez grafiki kota: cała kuweta przed kotkiem – kotek „siedzi” w środku
       if (sitLitter) sitLitter.draw(ctx, G.t, false, c.S);
     }
+  }
+
+  // pasek nad Fuzią: ile cienia zostało (fiolet) albo ile się odnowiło (szary)
+  if ((c.shadowT > 0 || c.shadowCd > 0) && G.state === 'play' && G.poofT <= 0) {
+    const on = c.shadowT > 0, k = on ? c.shadowT / SHADOW_TIME : 1 - c.shadowCd / SHADOW_COOLDOWN;
+    ctx.fillStyle = 'rgba(15,10,30,0.7)'; ctx.fillRect(c.cx - 14, c.bottom - c.S * 1.15 - 9, 28, 4);
+    ctx.fillStyle = on ? '#b65cff' : '#a9a3c4'; ctx.fillRect(c.cx - 13, c.bottom - c.S * 1.15 - 8, 26 * k, 2);
   }
 
   drawTilesFront(ctx, G.level, camX, G.t);

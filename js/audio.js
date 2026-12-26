@@ -75,7 +75,8 @@ const Sfx = (() => {
     jump()  { tone(320, 0.14, 'square', 0.12, 640); },
     // kolejne smaczki zjedzone szybko po sobie brzmią coraz wyżej (n = długość serii)
     treat(n = 0) { const k = Math.pow(2, [0, 2, 4, 7, 9, 12][Math.min(n, 5)] / 12); tone(880 * k, 0.08, 'sine', 0.3); tone(1320 * k, 0.14, 'sine', 0.3, null, 0.07); },
-    doubleJump() { tone(480, 0.14, 'triangle', 0.22, 960); noise(0.12, 0.08, 3000); },
+    shadow()    { tone(620, 0.5, 'sine', 0.2, 150); tone(930, 0.45, 'triangle', 0.08, 220, 0.03); noise(0.4, 0.1, 700, 0, 'lowpass'); },
+    shadowEnd() { tone(180, 0.22, 'sine', 0.18, 520); },
     dash()  { noise(0.2, 0.3, 1800); tone(700, 0.16, 'sawtooth', 0.07, 220); },
     spring(){ tone(220, 0.28, 'triangle', 0.35, 900); tone(330, 0.2, 'sine', 0.2, 1200, 0.05); },
     crumble(){ noise(0.3, 0.22, 500, 0, 'lowpass'); noise(0.2, 0.18, 900, 0.18, 'lowpass'); },

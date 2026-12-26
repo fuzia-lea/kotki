@@ -5,12 +5,15 @@ const CATS = [
   { id: 'szprotek', name: 'Szprotek', body: '#9aa4b0', dark: '#646d79', belly: '#dfe4ea', eye: '#ffd23a', ear: '#e9a3b4', stripes: true,
     ability: 'dash', trait: 'Zryw', hint: 'Zryw Szprotka: naciśnij Shift. Rozpędzony kotek usypia grzybki!', hintTouch: 'Zryw Szprotka: przycisk z błyskawicą. Usypia grzybki!' },
   { id: 'fuzia',    name: 'Fuzia',    body: '#2b2733', dark: '#16141b', belly: '#3b3644', eye: '#b65cff', ear: '#6b4a5c', stripes: false,
-    ability: 'double', trait: 'Podwójny skok', hint: 'Fuzia potrafi odbić się od powietrza: skocz drugi raz w locie' },
+    ability: 'shadow', trait: 'Cienista postać', hint: 'Fuzia: naciśnij Shift i przemknij jak cień przez stworki i ciernie', hintTouch: 'Fuzia: przycisk z księżycem. Przemknij jak cień przez stworki i ciernie' },
   { id: 'klaczek',  name: 'Kłaczek',  body: '#f6f3ec', dark: '#d6cebf', belly: '#ffffff', eye: '#4dff6a', ear: '#f3b1c0', fluffy: true,
     ability: 'glide', trait: 'Puszyste szybowanie', hint: 'Kłaczek szybuje na futerku: w locie przytrzymaj skok' },
 ];
 
 // Rozmiar kotka w kolejnych krainach (w kafelkach).
+// Cienista postać Fuzi: ile sekund trwa i ile się potem odnawia.
+const SHADOW_TIME = 1, SHADOW_COOLDOWN = 3;
+
 const CAT_SIZES = [0.75, 1.0, 1.25, 1.5, 1.75];
 
 function catPhysics(levelIndex) {
@@ -40,10 +43,11 @@ class Cat {
     this.invuln = 0;
     this.ride = null;               // platforma, na której kot stoi
     this.dashT = 0; this.dashCd = 0; this.dashDir = 1;
-    this.airDash = true; this.airJump = true;
+    this.airDash = true;
+    this.shadowT = 0; this.shadowCd = 0;
     this.gliding = false;
     this.launched = false;          // wybicie ze sprężynki / stworka: bez skracania skoku
-    this.fx = [];                   // zdarzenia dla gry: 'dash', 'double'
+    this.fx = [];                   // zdarzenia dla gry: 'dash', 'shadow'
     this.trail = [];                // smuga zrywu
     // --- animacja (tylko wygląd, nie wpływa na fizykę) ---
     this.sy = 1; this.syV = 0;      // sprężyna rozciągnięcia/przysiadu (1 = normalnie)
@@ -71,7 +75,7 @@ class Cat {
     this.x = cx - this.w / 2;
     this.y = bottom - this.h;
     this.vx = 0; this.vy = 0;
-    this.ride = null; this.dashT = 0; this.gliding = false; this.launched = false;
+    this.ride = null; this.dashT = 0; this.shadowT = 0; this.shadowCd = 0; this.gliding = false; this.launched = false;
     this.trail.length = 0;
   }
 
@@ -102,6 +106,17 @@ class Cat {
       Sfx.dash();
     }
 
+    // cienista postać (Fuzia): przenika przez stworki, ciernie i bagno
+    if (this.shadowT > 0) {
+      this.shadowT -= dt;
+      if (this.shadowT <= 0) { this.shadowT = 0; this.shadowCd = SHADOW_COOLDOWN; Sfx.shadowEnd(); }
+    } else if (this.shadowCd > 0) this.shadowCd = Math.max(0, this.shadowCd - dt);
+    else if (ab === 'shadow' && Input.pressed.ability) {
+      this.shadowT = SHADOW_TIME;
+      this.fx.push('shadow');
+      Sfx.shadow();
+    }
+
     if (this.dashT > 0) {
       this.dashT -= dt;
       this.vx = this.dashDir * p.speed * (this.dashT > 0 ? 2.5 : 1);
@@ -115,7 +130,7 @@ class Cat {
       if (dir) this.facing = dir;
     }
 
-    if (this.onGround) { this.airDash = true; this.airJump = true; this.launched = false; }
+    if (this.onGround) { this.airDash = true; this.launched = false; }
     this.coyote = this.onGround ? 0.1 : this.coyote - dt;
     this.jumpBuf = Input.pressed.jump ? 0.13 : this.jumpBuf - dt;
     if (this.jumpBuf > 0 && this.coyote > 0) {
@@ -125,13 +140,6 @@ class Cat {
       this.dashT = 0;
       this.launched = false;
       Sfx.jump();
-    } else if (ab === 'double' && Input.pressed.jump && this.airJump && !this.onGround) {
-      // drugi skok w powietrzu (Fuzia)
-      this.vy = -p.jumpV * 0.82;
-      this.airJump = false; this.jumpBuf = 0; this.launched = false;
-      this.sy = 1.14; this.syV = 0;
-      this.fx.push('double');
-      Sfx.doubleJump();
     }
     if (this.vy >= 0) this.launched = false;
     // Krótkie naciśnięcie = niższy skok.
@@ -263,7 +271,9 @@ class Cat {
     sx = 2 - sy;                          // zachowaj objętość: niższy = szerszy
     sx = 1 + (sx - 1) * 0.6;
     const flip = Math.sign(this.flip || 1) * Math.max(0.5, Math.abs(this.flip));
-    return { pose, sx, sy, rot, lift, shake, flip };
+    // cień; tuż przed końcem miga na ostrzeżenie
+    const shadow = this.shadowT > 0.3 || (this.shadowT > 0 && Math.floor(this.shadowT * 20) % 2 === 0);
+    return { pose, sx, sy, rot, lift, shake, flip, shadow };
   }
 
   pose(diarrhea) {
@@ -298,7 +308,12 @@ function drawCat(ctx, def, x, bottom, S, facing, pose, t, m) {
     // Grafiki malowane wyglądają lepiej z wygładzaniem; pixel-art (mały plik, ≤64 px) – bez.
     ctx.imageSmoothingEnabled = img.height > 64;
     ctx.imageSmoothingQuality = 'high';
+    if (m && m.shadow) {                       // sama fioletowa mgiełka i świecące oczy
+      glow(ctx, 0, -size * 0.42, size * 0.8, '205,150,255', 0.85);
+      ctx.globalAlpha = 0.55;
+    }
     ctx.drawImage(img, f * fw, 0, fw, img.height, -size / 2, -size, size, size);
+    ctx.globalAlpha = 1;
     drawEyeGlow(ctx, def.id, f, size);
     if (Save.allGold()) drawCrown(ctx, def.id, f, size);
   } else {

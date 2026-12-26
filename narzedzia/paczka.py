@@ -45,7 +45,7 @@ STEROWANIE
 Strzałki lub A / D     bieg
 Spacja, W lub ↑        skok (dłużej = wyżej)
 Shift                  zryw (Szprotek), usypia grzybki
-Skok w locie           drugi skok (Fuzia)
+                       cień: przenika przez stworki, ciernie i bagno (Fuzia)
 Przytrzymany skok      szybowanie (Kłaczek)
 P lub Esc              pauza
 M                      dźwięk
