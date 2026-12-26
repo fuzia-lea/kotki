@@ -4,10 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Kotek zje smaczki, czy dostanie sraczki</title>
+  <meta name="description" content="Baśniowa platformówka o trzech kotach, magicznych smaczkach i wyścigu do kuwety.">
+  <meta name="theme-color" content="#0d0b16">
+  <link rel="icon" href="assets/treat.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <canvas id="game" width="640" height="360"></canvas>
+
+  <!-- Przyciemnione brzegi obrazu (CSS – nie obciąża rysowania klatki) -->
+  <div id="winieta"></div>
 
   <!-- Sterowanie dotykowe (pokazuje się automatycznie na telefonie/tablecie) -->
   <div id="touch">
@@ -16,6 +22,7 @@
       <button id="tRight" aria-label="W prawo">&#9654;</button>
     </div>
     <div class="pad right">
+      <button id="tDash" aria-label="Zryw">&#9889;&#65038;</button>
       <button id="tJump" aria-label="Skok">&#9650;</button>
     </div>
     <button id="tPause" aria-label="Pauza">II</button>
@@ -25,10 +32,14 @@
   <script src="js/audio.js"></script>
   <script src="js/input.js"></script>
   <script src="js/levels.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/music.js"></script>
   <script src="js/physics.js"></script>
   <script src="js/oczy_kotow.js"></script>
   <script src="js/entities.js"></script>
+  <script src="js/world.js"></script>
   <script src="js/screens.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

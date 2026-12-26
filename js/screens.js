@@ -230,6 +230,23 @@ function drawTiles(ctx, level, camX, camY) {
       }
     }
   }
+  // cień na pionowych ścianach (krainy bez puszystych brzegów) – ziemia nabiera głębi
+  if (!th.roundEnds) {
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (!isSolid(level, c, r)) continue;
+        const x = c * TILE, y = r * TILE;
+        for (const side of [-1, 1]) {
+          if (isSolid(level, c + side, r)) continue;
+          const e = side < 0 ? x : x + TILE;
+          const g = ctx.createLinearGradient(e, 0, e - side * 14, 0);
+          g.addColorStop(0, 'rgba(5,3,18,0.6)'); g.addColorStop(1, 'rgba(5,3,18,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(side < 0 ? x : x + TILE - 14, y, 14.5, TILE + 0.5);
+        }
+      }
+    }
+  }
   // przejście 2: wierzch ziemi – na końcu, żeby frędzle przykryły kafelek poniżej
   if (topImg) {
     for (let r = r0; r <= r1; r++) {
@@ -364,7 +381,7 @@ function panel(ctx, x, y, w, h, color = 'rgba(15,10,30,0.55)') {
 // Opcje ułożone pionowo; zaznaczoną zmienia się ↑ ↓, zatwierdza Enter / Spacja,
 // można też kliknąć / dotknąć opcję.
 
-function menuBoxes(n, top, w = 230, h = 30, gap = 8) {
+function menuBoxes(n, top, w = 240, h = 28, gap = 6) {
   const x = (VIEW_W - w) / 2;
   return Array.from({ length: n }, (_, i) => ({ x, y: top + i * (h + gap), w, h }));
 }
@@ -394,22 +411,19 @@ function menuHit(tap, n, top) {
   return menuBoxes(n, top).findIndex(b => tap.x >= b.x && tap.x <= b.x + b.w && tap.y >= b.y && tap.y <= b.y + b.h);
 }
 
-const MAIN_MENU_TOP = 150;
+const MAIN_MENU_TOP = 148;
 function mainMenuLabels() {
-  return ['Graj', 'Jak grać', `Dźwięk: ${Sfx.muted ? 'wyłączony' : 'włączony'}`];
+  return ['Graj', 'Odznaki', 'Jak grać', 'Opcje'];
 }
 
 function drawMenu(ctx, t, best, sel) {
   drawBackground(ctx, 0, t * 20, 0, t);
-  ctx.fillStyle = THEMES[0].top;
-  ctx.fillRect(0, 300, VIEW_W, 60);
-  ctx.fillStyle = THEMES[0].ground;
-  ctx.fillRect(0, 310, VIEW_W, 50);
+  drawGroundStrip(ctx, 0, 298);
 
   const wob = Math.sin(t * 2) * 2;
   text(ctx, 'Kotek zje smaczki,', VIEW_W / 2, 52 + wob, 34, '#ffe9a8');
   text(ctx, 'czy dostanie sraczki', VIEW_W / 2, 94 - wob, 34, '#c9f59a');
-  text(ctx, `Rekord: ${best}`, VIEW_W / 2, 128, 13, '#ffe36b');
+  if (best) text(ctx, `Rekord ${best}   ·   gwiazdki ${Save.totalStars()}/${Save.maxStars()}   ·   złote rybki ${Save.totalGold()}/${Save.maxGold()}`, VIEW_W / 2, 128, 12, '#ffe36b');
 
   drawMenuList(ctx, mainMenuLabels(), sel, MAIN_MENU_TOP, t);
 
@@ -417,10 +431,10 @@ function drawMenu(ctx, t, best, sel) {
   CATS.forEach((def, i) => {
     const x = [70, 570, 150][i];
     const hop = Math.max(0, Math.sin(t * 3 + i * 2)) * 8;
-    drawCat(ctx, def, x, 300 - hop, 48, i === 1 ? -1 : 1, hop > 1 ? 'jump' : 'stand', t * 3 + i);
+    drawCat(ctx, def, x, 302 - hop, 52, i === 1 ? -1 : 1, hop > 1 ? 'jump' : 'stand', t * 3 + i);
   });
 
-  text(ctx, '↑ ↓ – wybór   ·   Enter / Spacja – zatwierdź', VIEW_W / 2, 340, 12, '#f3f0ff');
+  text(ctx, '↑ ↓ – wybór   ·   Enter / Spacja – zatwierdź   ·   F – pełny ekran', VIEW_W / 2, 344, 12, '#f3f0ff');
 }
 
 function drawHelp(ctx, t) {
@@ -431,8 +445,8 @@ function drawHelp(ctx, t) {
   const lines = [
     ['Sterowanie', '#ffe36b'],
     ['← → lub A D – bieg   ·   Spacja / ↑ / W – skok (dłużej = wyżej)', '#fff'],
-    ['P lub Esc – pauza   ·   M – dźwięk   ·   na telefonie: przyciski na ekranie', '#fff'],
-    ['', ''],
+    ['P lub Esc – pauza   ·   M – dźwięk   ·   F – pełny ekran   ·   działa też pad i dotyk', '#fff'],
+    ['Szprotek: zryw (Shift)   ·   Fuzia: drugi skok w locie   ·   Kłaczek: przytrzymaj skok i szybuj', '#d9c2ff'],
     ['Zasady', '#ffe36b'],
     ['Zbierz wymaganą liczbę smaczków – kotek urośnie i przejdzie do następnej krainy.', '#fff'],
     [`Zielony, śmierdzący smaczek = sraczka! Masz ${DIARRHEA_TIME} s, żeby dobiec do kuwety.`, '#c9f59a'],
@@ -465,7 +479,8 @@ function drawSelect(ctx, t, sel) {
     ctx.beginPath(); ctx.ellipse(x, 252, 40, 7, 0, 0, Math.PI * 2); ctx.fill();
     const hop = active ? Math.abs(Math.sin(t * 5)) * 10 : 0;
     drawCat(ctx, def, x, 250 - hop, active ? 92 : 76, 1, active && hop > 2 ? 'jump' : 'stand', t * 2 + i);
-    text(ctx, def.name, x, 285, active ? 24 : 19, active ? '#ffe36b' : '#e8e4f5');
+    text(ctx, def.name, x, 278, active ? 24 : 19, active ? '#ffe36b' : '#e8e4f5');
+    text(ctx, def.trait, x, 300, 12, active ? '#fff' : '#bdb6d6');
   });
 
   text(ctx, '← → wybór   ·   Enter / Spacja – start', VIEW_W / 2, 330, 14);
@@ -480,14 +495,15 @@ function selectHit(tap) {
 
 function drawCard(ctx, t, levelIndex, def) {
   const L = LEVELS[levelIndex];
-  drawBackground(ctx, levelIndex, t * 15, 40, t);
+  const land = L.land ?? levelIndex;
+  drawBackground(ctx, land, t * 15, 40, t);
   ctx.fillStyle = 'rgba(10,8,20,0.5)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  text(ctx, `Kraina ${levelIndex + 1} z ${LEVELS.length}`, VIEW_W / 2, 60, 18, '#cfc8ee');
+  text(ctx, L.escape ? 'Finał' : `Kraina ${levelIndex + 1} z ${LEVELS.length - 1}`, VIEW_W / 2, 60, 18, '#cfc8ee');
   text(ctx, L.name, VIEW_W / 2, 100, 36, '#ffe9a8');
   text(ctx, L.subtitle, VIEW_W / 2, 140, 14, '#ece8ff');
-  drawCat(ctx, def, VIEW_W / 2, 235, CAT_SIZES[levelIndex] * TILE * 1.6, 1, 'stand', t * 2);
-  text(ctx, `${def.name}: zbierz ${L.required} smaczków`, VIEW_W / 2, 265, 20, '#fff');
+  drawCat(ctx, def, VIEW_W / 2, 235, CAT_SIZES[land] * TILE * 1.6, 1, 'stand', t * 2);
+  text(ctx, L.escape ? `${def.name}: dobiegnij do Złotej Kuwety!` : `${def.name}: zbierz ${L.required} smaczków`, VIEW_W / 2, 265, 20, '#fff');
   if (levelIndex === 0) {
     text(ctx, 'Zielone, śmierdzące smaczki są zepsute – grożą sraczką!', VIEW_W / 2, 295, 13, '#c9f59a');
     text(ctx, `Wtedy masz tylko ${DIARRHEA_TIME} sekund, żeby dobiec do kuwety!`, VIEW_W / 2, 313, 13, '#c9f59a');
@@ -497,7 +513,7 @@ function drawCard(ctx, t, levelIndex, def) {
 
 const PAUSE_MENU_TOP = 150;
 function pauseLabels() {
-  return ['Graj dalej', `Dźwięk: ${Sfx.muted ? 'wyłączony' : 'włączony'}`, 'Menu główne'];
+  return ['Graj dalej', 'Zacznij krainę od nowa', 'Opcje', 'Mapa krain'];
 }
 
 function drawPause(ctx, sel, t) {
@@ -505,7 +521,7 @@ function drawPause(ctx, sel, t) {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   text(ctx, 'Pauza', VIEW_W / 2, 95, 40, '#ffe9a8');
   drawMenuList(ctx, pauseLabels(), sel, PAUSE_MENU_TOP, t);
-  text(ctx, '↑ ↓ – wybór   ·   Enter / Spacja – zatwierdź   ·   P / Esc – graj dalej', VIEW_W / 2, 300, 12);
+  text(ctx, '↑ ↓ – wybór   ·   Enter / Spacja – zatwierdź   ·   P / Esc – graj dalej', VIEW_W / 2, 310, 12);
 }
 
 // Pas ziemi ostatniej krainy na ekranie końcowym (te same grafiki co w grze).
@@ -527,34 +543,21 @@ function drawGroundStrip(ctx, ti, y) {
   }
 }
 
-function drawEnd(ctx, t, def, score, best, newRecord) {
-  const last = LEVELS.length - 1;               // tło i ziemia ostatniej krainy
-  drawBackground(ctx, last, t * 12, 0, t);
-  drawGroundStrip(ctx, last, 302);
-  // konfetti
-  for (let i = 0; i < 40; i++) {
-    const x = (hash(i) * VIEW_W + Math.sin(t + i) * 20) % VIEW_W;
-    const y = (hash(i + 20) * VIEW_H + t * (30 + hash(i + 40) * 40)) % VIEW_H;
-    ctx.fillStyle = ['#ffd36b', '#ff8fb8', '#8fe3ff', '#b6f58a'][i % 4];
-    ctx.save(); ctx.translate(x, y); ctx.rotate(t * 3 + i); ctx.fillRect(-3, -1.5, 6, 3); ctx.restore();
-  }
-  drawCat(ctx, def, VIEW_W / 2, 302, 110, 1, Assets.get('cat_' + def.id) ? 'stand' : 'litter', t * 2);
-  text(ctx, `Brawo, ${def.name}!`, VIEW_W / 2, 50, 38, '#ffe36b');
-  text(ctx, 'Brzuszek pełny, wszystkie krainy przemierzone.', VIEW_W / 2, 90, 15, '#3a2a5a', 'center', 'rgba(255,255,255,0.8)');
-  text(ctx, `Punkty: ${score}`, VIEW_W / 2, 125, 22);
-  text(ctx, newRecord ? 'Nowy rekord!' : `Rekord: ${best}`, VIEW_W / 2, 155, 16, newRecord ? '#ff8fb8' : '#fff');
-  if (Math.sin(t * 4) > -0.3) text(ctx, 'Enter / Spacja – menu', VIEW_W / 2, 340, 13, '#3a2a5a', 'center', 'rgba(255,255,255,0.8)');
-}
-
 // ---------------------------------------------------------------- HUD
 
 function drawHUD(ctx, g) {
   const L = LEVELS[g.levelIndex];
+  if (L.escape) { drawEscapeHUD(ctx, g); return; }
   panel(ctx, 8, 8, 236, 46);
   drawFishTreat(ctx, 26, 23, false, g.t);
+  // złote rybki krainy i czas
+  panel(ctx, 250, 8, 86, 24);
+  g.golds.forEach((f, i) => { ctx.save(); ctx.translate(268 + i * 25, 20); drawGoldIcon(ctx, 20, f.taken || f.found); ctx.restore(); });
+  panel(ctx, 342, 8, 52, 24);
+  text(ctx, clock(g.levelTime), 368, 20, 12, g.levelTime <= L.par ? '#c9f59a' : '#d8d2f0', 'center', null);
   text(ctx, `${g.cat.def.name} · smaczki ${g.collected}/${L.required}`, 42, 23, 14, '#fff', 'left', null);
   text(ctx, `Punkty ${g.score}   ·   ${L.name}`, 18, 42, 11, '#d8d2f0', 'left', null);
-  if (Sfx.muted) text(ctx, 'dźwięk wył. (M)', 252, 23, 10, '#d8d2f0', 'left');
+  if (Sfx.muted) text(ctx, 'dźwięk wył. (M)', 402, 20, 10, '#d8d2f0', 'left');
 
   if (g.diarrhea > 0) {
     const shake = Math.sin(g.t * 40) * 1.5;

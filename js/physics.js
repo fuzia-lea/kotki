@@ -11,10 +11,10 @@ function parseLevel(def, index) {
   const h = rows.length;
   const w = Math.max(...rows.map(r => r.length));
   const level = {
-    index, def, w, h,
+    index: def.land ?? index, def, w, h,      // index = kraina, z której brana jest grafika
     pxW: w * TILE, pxH: h * TILE,
     solid: new Uint8Array(w * h),
-    hazards: [], spawn: null, objects: [],
+    hazards: [], spawn: null, objects: [], platforms: [], winds: [],
   };
   for (let r = 0; r < h; r++) {
     for (let c = 0; c < w; c++) {
@@ -25,12 +25,20 @@ function parseLevel(def, index) {
         case '#': level.solid[r * w + c] = 1; break;
         case '^': level.hazards.push({ kind: 'thorns', c, r, x: x + 3, y: y + 16, w: TILE - 6, h: 16 }); break;
         case '~': level.hazards.push({ kind: 'puddle', c, r, x: x + 2, y: y + 22, w: TILE - 4, h: 10 }); break;
+        case '=': {                                   // sąsiednie pola = jedna krusząca się platforma
+          const last = level.platforms[level.platforms.length - 1];
+          if (c > 0 && rows[r][c - 1] === '=') last.w += TILE;
+          else level.platforms.push(new Crumble({ c, r, w: 1 }, level.index));
+          break;
+        }
         case 'P': level.spawn = { x: x + TILE / 2, y: y + TILE }; break;
         default:
-          if ('TXKRWM'.includes(ch)) level.objects.push({ ch, c, r, x, y });
+          if ('TXKRWMSZG'.includes(ch)) level.objects.push({ ch, c, r, x, y });
       }
     }
   }
+  for (const m of def.movers || []) level.platforms.push(new Mover(m, level.index));
+  for (const d of def.winds || []) level.winds.push(new Wind(d));
   // sąsiednie ciernie (kałuże) w jednym rzędzie tworzą jedno pnącze (bagno) – rysuje je pierwsze pole grupy
   let prev = null;
   for (const hz of level.hazards) {

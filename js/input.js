@@ -17,6 +17,8 @@ const Input = (() => {
     KeyP: ['pause'], Escape: ['pause'],
     KeyM: ['mute'],
     KeyQ: ['quit'],
+    ShiftLeft: ['ability'], ShiftRight: ['ability'], KeyX: ['ability'], KeyK: ['ability'],
+    KeyF: ['fullscreen'],
   };
 
   const held = {};
@@ -41,7 +43,7 @@ const Input = (() => {
     const acts = KEYS[e.code];
     if (acts) acts.forEach(release);
   });
-  window.addEventListener('blur', () => { for (const k in held) held[k] = false; });
+  window.addEventListener('blur', () => { for (const k in held) held[k] = false; pressed.blur = true; });
 
   // --- Dotyk: przyciski na ekranie ---
   function bindButton(id, action) {
@@ -59,6 +61,7 @@ const Input = (() => {
   bindButton('tRight', 'right');
   bindButton('tJump', 'jump');
   bindButton('tPause', 'pause');
+  bindButton('tDash', 'ability');
 
   // --- Dotknięcie / kliknięcie w obraz gry (menu, wybór kota) ---
   window.addEventListener('pointerdown', (e) => {
@@ -69,8 +72,26 @@ const Input = (() => {
     taps.push({ x: (e.clientX - r.left) / r.width * 640, y: (e.clientY - r.top) / r.height * 360 });
   });
 
+  // --- Pad (Gamepad API): krzyżak / gałka, A = skok i zatwierdź, B = wróć, X / RB = zryw, Start = pauza ---
+  const PAD = { 0: ['jump', 'confirm'], 1: ['quit'], 2: ['ability'], 5: ['ability'], 9: ['pause'], 12: ['up'], 13: ['down'], 14: ['left'], 15: ['right'] };
+  let padWas = {};
+  function pollPad() {
+    if (!navigator.getGamepads) return;
+    const gp = Array.from(navigator.getGamepads() || []).find(g => g && g.connected);
+    if (!gp) { if (Object.keys(padWas).length) { for (const a in padWas) release(a); padWas = {}; } return; }
+    const now = {};
+    for (const i in PAD) if (gp.buttons[i] && gp.buttons[i].pressed) PAD[i].forEach(a => { now[a] = true; });
+    if (gp.axes[0] < -0.4) now.left = true;
+    if (gp.axes[0] > 0.4) now.right = true;
+    if (gp.axes[1] < -0.6) now.up = true;
+    if (gp.axes[1] > 0.6) now.down = true;
+    for (const a in now) if (!padWas[a]) { Sfx.unlock(); press(a); }
+    for (const a in padWas) if (!now[a]) release(a);
+    padWas = now;
+  }
+
   return {
-    held,
+    held, pollPad,
     pressed,
     taps,
     endFrame() {

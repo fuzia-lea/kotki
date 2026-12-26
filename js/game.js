@@ -12,20 +12,11 @@ function resize() {
   canvas.height = VIEW_H * renderScale;
   canvas.style.width = Math.floor(VIEW_W * fit) + 'px';
   canvas.style.height = Math.floor(VIEW_H * fit) + 'px';
+  const v = document.getElementById('winieta');
+  if (v) { v.style.width = canvas.style.width; v.style.height = canvas.style.height; }
 }
 window.addEventListener('resize', resize);
 resize();
-
-// ---------------------------------------------------------------- ZAPIS
-
-const store = {
-  get(key, def) {
-    try { const v = localStorage.getItem(key); return v === null ? def : JSON.parse(v); } catch (e) { return def; }
-  },
-  set(key, val) {
-    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* brak dostępu – gra działa dalej */ }
-  },
-};
 
 // ---------------------------------------------------------------- STAN GRY
 
@@ -33,11 +24,15 @@ const G = {
   state: 'menu',
   t: 0,
   stateT: 0,
-  best: store.get('kotek_best', 0),
+  best: Math.max(0, store.get('kotek_best', 0) | 0),
   catIndex: Math.min(2, Math.max(0, store.get('kotek_cat', 0) | 0)),
   levelIndex: 0,
   menuSel: 0,
   pauseSel: 0,
+  optSel: 0, optBack: 'menu', resetAsk: false,
+  mapSel: 0, mapX: 0, resultSel: 0, introPage: 0,
+  toasts: [],
+  shake: 0, freeze: 0, iris: 1,
   score: 0,
   newRecord: false,
   cam: { x: 0, y: 0 },
@@ -47,37 +42,72 @@ const G = {
 };
 
 function setState(s) {
+  // zmiana ekranu odsłania się rosnącym kołem; pauza i powrót z niej – bez efektu
+  const quiet = s === 'grow' || s === 'pause' || (G.state === 'pause' && s === 'play') || s === 'options' || G.state === 'options' || s === G.state;
+  if (!quiet) G.iris = 0;
   G.state = s;
   G.stateT = 0;
   document.body.classList.toggle('playing', s === 'play');
+  document.body.classList.toggle('dash', CATS[G.catIndex].ability === 'dash');
+  const inLevel = ['card', 'play', 'grow', 'result', 'pause'].includes(s);
+  if (s === 'end') Music.play('final');
+  else if (inLevel) Music.play(LEVELS[G.levelIndex].muzyka);
+  else if (s !== 'options') Music.play('las');
+  Music.duck(s === 'pause' || s === 'options' || s === 'card');
 }
 
-function startGame() {
-  G.score = 0;
+function startLevel(i) {
   G.newRecord = false;
-  loadLevel(0);
+  loadLevel(i);
   setState('card');
 }
+
+function openMap(sel) {
+  G.mapSel = Math.max(0, Math.min(Save.data.unlocked, sel));
+  G.mapX = G.mapSel;
+  setState('map');
+}
+
+function achieve(id) {
+  if (Save.data.ach[id]) return;
+  Save.data.ach[id] = 1;
+  Save.flush();
+  G.toasts.push({ a: ACHIEVEMENTS.find(a => a.id === id), t: 0 });
+  Sfx.badge();
+}
+
+function shake(v) { if (Save.data.shake) G.shake = Math.max(G.shake, v); }
 
 function loadLevel(i) {
   G.levelIndex = i;
   const level = parseLevel(LEVELS[i], i);
   G.level = level;
-  G.cat = new Cat(CATS[G.catIndex], i);
+  const land = level.index;
+  G.land = land;
+  G.score = 0;
+  G.cat = new Cat(CATS[G.catIndex], land);
   G.cat.placeAt(level.spawn.x, level.spawn.y);
   G.checkpoint = { x: level.spawn.x, y: level.spawn.y };
   G.treats = [];
   G.litters = [];
   G.runes = [];
   G.enemies = [];
+  G.springs = [];
+  G.golds = [];
+  G.goldLitter = null;
   for (const o of level.objects) {
     if (o.ch === 'T') G.treats.push(new Treat(o, false));
     else if (o.ch === 'X') G.treats.push(new Treat(o, true));
     else if (o.ch === 'K') G.litters.push(new Litter(o));
-    else if (o.ch === 'R') G.runes.push(new Rune(o, i));
-    else if (o.ch === 'M') G.enemies.push(new Mushroom(o, mushroomVariant(level, o), i));
+    else if (o.ch === 'R') G.runes.push(new Rune(o, land));
+    else if (o.ch === 'M') G.enemies.push(new Mushroom(o, mushroomVariant(level, o), land));
     else if (o.ch === 'W') G.enemies.push(new Wisp(o));
+    else if (o.ch === 'S') G.springs.push(new Spring(o));
+    else if (o.ch === 'Z') G.golds.push(o);
+    else if (o.ch === 'G') { G.goldLitter = new GoldLitter(o); G.litters.push(G.goldLitter); }
   }
+  // numer złotej rybki = kolejność od lewej (tak jest zapisywana w postępie)
+  G.golds = G.golds.sort((a, b) => a.c - b.c).map((o, n) => new GoldFish(o, n, Save.hasGold(i, n)));
   G.poops = [];
   G.plopT = 0;
   G.collected = 0;
@@ -86,6 +116,12 @@ function loadLevel(i) {
   G.litterT = 0;
   G.poofT = 0;
   G.levelTime = 0;
+  G.fails = 0;
+  G.combo = 0; G.comboT = 0;
+  G.airStomps = 0;
+  G.shake = 0; G.freeze = 0;
+  G.scroll = 0; G.scrollWait = 1.4;
+  Music.setUrgent(false);
   G.particles.length = 0;
   G.pieces = [];
   G.texts.length = 0;
@@ -100,12 +136,29 @@ function mushroomVariant(level, o) {
   return list[order.indexOf(o) % list.length];
 }
 
+// Rekord = suma najlepszych wyników ze wszystkich krain.
 function saveBest() {
-  if (G.score > G.best) {
-    G.best = G.score;
+  const sum = Save.totalScore();
+  if (sum > G.best) {
+    G.best = sum;
     G.newRecord = true;
     store.set('kotek_best', G.best);
   }
+}
+
+// Koniec krainy: gwiazdki (ukończenie, czas, bez wpadek), zapis i odznaki.
+function completeLevel() {
+  const i = G.levelIndex, L = LEVELS[i];
+  const mask = 1 | (G.levelTime <= L.par ? 2 : 0) | (G.fails === 0 ? 4 : 0);
+  G.result = { mask, time: G.levelTime, fails: G.fails, score: G.score, old: Save.data.best[i] || 0 };
+  Save.finish(i, mask, G.score, G.cat.def.id);
+  saveBest();
+  achieve('mniam');
+  if (G.fails === 0) achieve('lapki');
+  if (Save.data.stars.filter(v => v & 2).length >= 3) achieve('strzala');
+  if (CATS.every(c => Save.data.cats[c.id])) achieve('rodzina');
+  if (Save.totalStars() >= Save.maxStars()) achieve('gwiazdy');
+  if (L.escape) achieve('ulga');
 }
 
 // ---------------------------------------------------------------- EFEKTY
@@ -193,6 +246,9 @@ function floatText(x, y, str, color = '#fff') {
 function fail(msg) {
   if (G.poofT > 0 || G.state !== 'play') return;
   const c = G.cat;
+  G.fails++;
+  shake(5);
+  Music.setUrgent(false);
   G.poofT = 0.6;
   burst(c.cx, c.y + c.h / 2, '#e9d8ff', 22, 160);
   Sfx.poof();
@@ -207,6 +263,11 @@ function respawn() {
   c.placeAt(G.checkpoint.x, G.checkpoint.y);
   c.facing = 1;
   c.invuln = 1.2;
+  if (LEVELS[G.levelIndex].escape) {      // ucieczka rusza od kamienia, z chwilą na oddech
+    G.scroll = Math.max(0, c.cx - 230);
+    G.scrollWait = 1.1;
+    updateCamera(1, true);
+  }
   burst(c.cx, c.y + c.h / 2, '#9ff6ff', 14, 90);
 }
 
@@ -235,13 +296,22 @@ function startPlop() {
   }
   if (ground !== null) G.poops.push(new Poop(px, ground, c.S));
   Sfx.plop();
+  Music.setUrgent(false);
+  achieve('plum');
   floatText(c.cx, c.y - 14, 'Plum! Za późno…', '#e2c49a');
 }
 
 function stomp(e) {
   const c = G.cat;
   if (e instanceof Wisp) e.sleep(); else e.asleep = true;
-  c.vy = -c.phys.jumpV * 0.55;
+  c.vy = -c.phys.jumpV * (Input.held.jump ? 0.85 : 0.55);   // trzymany skok = wyższe odbicie
+  c.launched = true;
+  c.airJump = true; c.airDash = true;
+  G.freeze = 0.05;
+  shake(2);
+  if (++G.airStomps >= 2) achieve('hopsa');
+  if (++Save.data.stomps >= 15) achieve('kolysanka');
+  Save.flush();
   G.score += 25;
   Sfx.stomp();
   floatText(e.x + e.w / 2, e.y - 6, '+25 Dobranoc!', '#cfe8ff');
@@ -254,7 +324,8 @@ function startGrow() {
   G.score += bonus;
   G.diarrhea = 0;
   G.growFrom = G.cat.scale;
-  G.growTo = G.levelIndex + 1 < CAT_SIZES.length ? CAT_SIZES[G.levelIndex + 1] : G.cat.scale * 1.3;
+  G.growTo = CAT_SIZES[G.levelIndex + 1] || G.cat.scale * 1.3;
+  Music.setUrgent(false);
   floatText(G.cat.cx, G.cat.y - 30, 'Mniam! Kotek rośnie!', '#ffe36b');
   if (bonus) floatText(G.cat.cx, G.cat.y - 12, `Bonus za czas +${bonus}`, '#c9f59a');
   Sfx.grow();
@@ -266,7 +337,10 @@ function updatePlay(dt) {
   const level = G.level;
   G.levelTime += dt;
 
+  for (const pl of level.platforms) pl.update(dt);
+  for (const sp of G.springs) sp.update(dt);
   for (const e of G.enemies) e.update(dt, level);
+  if (G.comboT > 0 && (G.comboT -= dt) <= 0) G.combo = 0;
   for (const p of G.poops) p.age += dt;
 
   if (G.plopT > 0) {
@@ -286,6 +360,7 @@ function updatePlay(dt) {
   if (G.litterT > 0) {
     G.litterT -= dt;
     if (G.litterT <= 0) {
+      if (LEVELS[G.levelIndex].escape) { finishEscape(); return; }
       G.diarrhea = 0;
       G.score += 50;
       floatText(c.cx, c.y - 16, '+50 Ulga!', '#ffe36b');
@@ -295,9 +370,43 @@ function updatePlay(dt) {
   }
 
   c.update(dt, level);
+  if (c.onGround) G.airStomps = 0;
+  if (c.idleT > 10) achieve('drzemka');
+  for (const f of c.fx) {
+    if (f === 'dash') { burst(c.cx - c.facing * c.w * 0.5, c.y + c.h / 2, '#fff3b0', 8, 90); shake(1.5); }
+    else { for (let k = 0; k < 10; k++) G.particles.push({ x: c.cx + (k - 4.5) * c.w * 0.1, y: c.bottom, vx: (k - 4.5) * 14, vy: 25, life: 0.45, max: 1, color: '#c99bff', size: 2.5 }); }
+  }
+  c.fx.length = 0;
+  if (c.dashT > 0) c.trail.push({ x: c.cx, y: c.bottom, f: c.facing, life: 0.22 });
+  for (const q of c.trail) q.life -= dt;
+  while (c.trail.length && c.trail[0].life <= 0) c.trail.shift();
+  if (c.gliding && Math.random() < dt * 22) G.particles.push({ x: c.cx + (Math.random() - 0.5) * c.w, y: c.y, vx: -c.vx * 0.2, vy: -20, life: 0.6, max: 1, color: '#ffe2c0', size: 2 });
+
+  // sprężynki: tylko skok z góry
+  for (const sp of G.springs) {
+    if (c.vy > 0 && c.prevBottom <= sp.y + 8 && overlap(c, sp)) {
+      c.y = sp.y - c.h;
+      c.vy = -Math.sqrt(2 * c.phys.gravity * (c.phys.jumpTiles + 3) * TILE);
+      c.launched = true; c.airJump = true; c.airDash = true; c.onGround = false;
+      c.sy = 1.22; c.syV = 0;
+      sp.hit(); Sfx.spring();
+      burst(sp.x + sp.w / 2, sp.y, '#a6f4ff', 10, 110);
+    }
+  }
+
+  // złote rybki
+  for (const g of G.golds) {
+    if (g.taken || !overlap(c, g)) continue;
+    g.taken = true;
+    G.score += 100;
+    floatText(g.x + 14, g.y - 8, g.found ? '+100' : '+100 Złota rybka!', '#ffe36b');
+    burst(g.x + 14, g.y + 12, '#ffd23a', 26, 150);
+    Sfx.gold();
+    if (!g.found) { Save.addGold(G.levelIndex, g.n); if (Save.allGold()) achieve('polow'); }
+  }
   // kurz spod łap (wybicie, lądowanie, galop, zawracanie) w kolorze podłoża krainy
   for (const d of c.dust) {
-    const col = DUST_COLORS[G.levelIndex] || '#d8c8a8';
+    const col = DUST_COLORS[G.land] || '#d8c8a8';
     for (let k = 0; k < d.n; k++) {
       const side = k % 2 ? 1 : -1;
       G.particles.push({
@@ -320,16 +429,29 @@ function updatePlay(dt) {
       G.targetLitter = nearestLitter();
       crackTreat(tr);
       Sfx.rotten();
+      Music.setUrgent(true);
+      shake(3);
       floatText(tr.x + 8, tr.y - 8, 'Fuj! Burczy w brzuszku…', '#c9f59a');
     } else {
       tr.taken = true;
       G.collected++;
       G.score += 10;
       crackTreat(tr);
-      Sfx.treat();
+      Sfx.treat(G.combo);
+      G.combo++; G.comboT = 1.5;
       floatText(tr.x + 8, tr.y - 4, '+10', '#ffe9a8');
-      if (G.collected >= LEVELS[G.levelIndex].required) { startGrow(); return; }
+      if (!LEVELS[G.levelIndex].escape && G.collected >= LEVELS[G.levelIndex].required) { startGrow(); return; }
     }
+  }
+
+  // meta Wielkiej Ucieczki
+  if (G.goldLitter && overlap(c, G.goldLitter)) {
+    G.litterT = 2.2;
+    c.placeAt(G.goldLitter.x + G.goldLitter.w / 2, G.goldLitter.y + G.goldLitter.h);
+    Sfx.litter(); Sfx.gold();
+    burst(c.cx, c.y, '#ffe36b', 40, 200);
+    floatText(c.cx, c.y - 26, 'Uff… Wielka Ulga!', '#ffe36b');
+    return;
   }
 
   // kuweta
@@ -340,6 +462,8 @@ function updatePlay(dt) {
         c.vx = 0; c.vy = 0;
         c.placeAt(l.x + l.w / 2, l.y + l.h);
         Sfx.litter();
+        Music.setUrgent(false);
+        if (G.diarrhea < 1) achieve('sekunda');
         return;
       }
     }
@@ -361,7 +485,7 @@ function updatePlay(dt) {
   // przeszkody
   if (c.invuln <= 0) {
     for (const hz of level.hazards) {
-      if (overlap(c, hz)) { fail(hz.kind === 'thorns' ? 'Au, ciernie!' : 'Plusk!'); return; }
+      if (overlap(c.hurt, hz)) { fail(hz.kind === 'thorns' ? 'Au, ciernie!' : 'Plusk!'); return; }
     }
   }
 
@@ -369,11 +493,21 @@ function updatePlay(dt) {
   for (const e of G.enemies) {
     if (e.asleep || !overlap(c, e)) continue;
     if (c.vy > 0 && c.prevBottom <= e.y + 8) stomp(e);
-    else if (c.invuln <= 0) { fail('Ups!'); return; }
+    else if (c.invuln <= 0 && overlap(c.hurt, e)) { fail('Ups!'); return; }
   }
 
   // przepaść
   if (c.y > level.pxH + 40) { fail('Ojej!'); return; }
+
+  // Wielka Ucieczka: ekran sam jedzie w prawo, z lewej goni zielona chmura
+  if (LEVELS[G.levelIndex].escape) {
+    if (G.scrollWait > 0) G.scrollWait -= dt;
+    else G.scroll += escapeSpeed() * dt;
+    G.scroll = Math.min(level.pxW - VIEW_W, Math.max(G.scroll, c.cx - VIEW_W * 0.62));
+    G.rumbleT -= dt;
+    if (G.rumbleT <= 0) { Sfx.rumble(); G.rumbleT = 2.6; }
+    if (c.cx < G.scroll + 14) { fail('Dogoniła cię!'); return; }
+  }
 
   // sraczka
   if (G.diarrhea > 0) {
@@ -384,13 +518,27 @@ function updatePlay(dt) {
   }
 }
 
+// Chmura przyspiesza wraz z drogą: 58% → 74% prędkości kota.
+function escapeSpeed() {
+  return G.cat.phys.speed * (0.58 + 0.16 * Math.min(1, G.scroll / G.level.pxW));
+}
+
+function finishEscape() {
+  const L = LEVELS[G.levelIndex];
+  G.score += 200 + Math.max(0, Math.round((L.par - G.levelTime) * 5));
+  completeLevel();
+  Sfx.win();
+  setState('end');
+}
+
 function updateCamera(dt, snap) {
   const c = G.cat;
   const L = G.level;
   const tx = Math.max(0, Math.min(L.pxW - VIEW_W, c.cx - VIEW_W / 2 + c.facing * 40));
   const ty = Math.max(0, Math.min(L.pxH - VIEW_H, c.y - VIEW_H * 0.55));
   const k = snap ? 1 : Math.min(1, dt * 5);
-  G.cam.x += (tx - G.cam.x) * k;
+  if (LEVELS[G.levelIndex].escape) G.cam.x = G.scroll;
+  else G.cam.x += (tx - G.cam.x) * k;
   G.cam.y += (ty - G.cam.y) * k;
 }
 
@@ -404,6 +552,7 @@ function updateEffects(dt) {
   updatePieces(dt);
   for (const tx of G.texts) { tx.y -= 28 * dt; tx.life -= dt; }
   G.texts = G.texts.filter(t => t.life > 0);
+  G.shake = Math.max(0, G.shake - dt * 16);
 }
 
 // ---------------------------------------------------------------- AKTUALIZACJA
@@ -411,9 +560,12 @@ function updateEffects(dt) {
 function update(dt) {
   G.t += dt;
   G.stateT += dt;
+  G.iris = Math.min(1, G.iris + dt / 0.45);
+  if (G.toasts.length && (G.toasts[0].t += dt) > 3.4) G.toasts.shift();
   const P = Input.pressed;
   const tapped = Input.taps.length > 0;
 
+  if (P.fullscreen) toggleFullscreen();
   if (P.mute) {
     const m = Sfx.toggleMute();
     if (G.cat && G.state === 'play') floatText(G.cat.cx, G.cat.y - 20, m ? 'Dźwięk wyłączony' : 'Dźwięk włączony');
@@ -422,22 +574,32 @@ function update(dt) {
   switch (G.state) {
     case 'menu': {
       // ↑ ↓ wybór, Enter / Spacja zatwierdza; klik / dotyk w opcję też działa
-      const n = mainMenuLabels().length;
-      if (P.up) { G.menuSel = (G.menuSel + n - 1) % n; Sfx.select(); }
-      if (P.down) { G.menuSel = (G.menuSel + 1) % n; Sfx.select(); }
-      let choose = P.confirm && G.stateT > 0.1;
-      for (const tap of Input.taps) {
-        const i = menuHit(tap, n, MAIN_MENU_TOP);
-        if (i >= 0) { G.menuSel = i; choose = true; }
-      }
-      if (choose) {
-        if (G.menuSel === 0) { Sfx.select(); setState('select'); }
-        else if (G.menuSel === 1) { Sfx.select(); setState('help'); }
-        else { Sfx.toggleMute(); Sfx.select(); }
-      }
+      const c = menuChoice('menuSel', mainMenuLabels().length, MAIN_MENU_TOP);
+      if (c === 0) { Sfx.select(); setState('select'); }
+      else if (c === 1) { Sfx.select(); setState('badges'); }
+      else if (c === 2) { Sfx.select(); setState('help'); }
+      else if (c === 3) { Sfx.select(); openOptions('menu'); }
       break;
     }
 
+    case 'options': {
+      const c = menuChoice('optSel', optionLabels().length, OPTIONS_TOP);
+      if (P.up || P.down) G.resetAsk = false;
+      if (P.quit || (P.pause && G.stateT > 0.1)) { closeOptions(); break; }
+      if (c < 0) break;
+      Sfx.select();
+      if (c === 0) { Sfx.toggleMute(); Sfx.select(); }
+      else if (c === 1) Music.toggle();
+      else if (c === 2) { Save.data.shake = !Save.data.shake; Save.flush(); }
+      else if (c === 3) toggleFullscreen();
+      else if (c === 4) {
+        if (G.resetAsk) { Save.reset(); G.best = 0; G.resetAsk = false; G.optBack = 'menu'; }
+        else G.resetAsk = true;
+      } else closeOptions();
+      break;
+    }
+
+    case 'badges':
     case 'help':
       if (G.stateT > 0.1 && (P.confirm || P.pause || P.quit || tapped)) { Sfx.select(); setState('menu'); }
       break;
@@ -453,9 +615,33 @@ function update(dt) {
       if (P.confirm && G.stateT > 0.15) {
         store.set('kotek_cat', G.catIndex);
         Sfx.grow();
-        startGame();
+        if (!Save.data.intro) { G.introPage = 0; setState('intro'); }
+        else openMap(Save.data.unlocked);
       }
       break;
+
+    case 'intro':
+      if (P.pause || P.quit || ((P.confirm || tapped) && G.stateT > 0.25) || (G.stateT > 9 && G.introPage < INTRO.length - 1)) {
+        const skip = P.pause || P.quit;
+        if (!skip && G.introPage < INTRO.length - 1) { G.introPage++; Sfx.select(); setState('intro'); G.iris = 0; }
+        else { Save.data.intro = true; Save.flush(); startLevel(0); }
+      }
+      break;
+
+    case 'map': {
+      const max = Save.data.unlocked;
+      G.mapX += (G.mapSel - G.mapX) * Math.min(1, dt * 9);
+      if (P.left && G.mapSel > 0) { G.mapSel--; Sfx.select(); }
+      if (P.right && G.mapSel < max) { G.mapSel++; Sfx.select(); }
+      if (P.quit || (P.pause && G.stateT > 0.1)) { setState('menu'); break; }
+      let go = P.confirm && G.stateT > 0.15;
+      for (const tap of Input.taps) {
+        const i = mapHit(tap);
+        if (i >= 0 && i <= max) { if (i === G.mapSel) go = true; else { G.mapSel = i; Sfx.select(); } }
+      }
+      if (go) { Sfx.select(); startLevel(G.mapSel); }
+      break;
+    }
 
     case 'card':
       if (G.stateT > 0.4 && (P.confirm || tapped) || G.stateT > 5) setState('play');
@@ -463,26 +649,22 @@ function update(dt) {
 
     case 'play':
       if (P.pause) { G.pauseSel = 0; setState('pause'); break; }
+      if (P.blur) { G.pauseSel = 0; setState('pause'); break; }   // okno straciło fokus
+      if (G.freeze > 0) { G.freeze -= dt; if (P.jump) G.cat.jumpBuf = 0.13; break; }
       updatePlay(dt);
+      if (G.state !== 'play') break;
       updateCamera(dt);
       updateEffects(dt);
       break;
 
     case 'pause': {
-      const n = pauseLabels().length;
-      if (P.up) { G.pauseSel = (G.pauseSel + n - 1) % n; Sfx.select(); }
-      if (P.down) { G.pauseSel = (G.pauseSel + 1) % n; Sfx.select(); }
-      let choice = null;
-      if (P.confirm && G.stateT > 0.1) choice = G.pauseSel;
-      for (const tap of Input.taps) {
-        const i = menuHit(tap, n, PAUSE_MENU_TOP);
-        if (i >= 0) { G.pauseSel = i; choice = i; }
-      }
+      let choice = menuChoice('pauseSel', pauseLabels().length, PAUSE_MENU_TOP);
       if (P.pause && G.stateT > 0.1) choice = 0;   // P / Esc – graj dalej
-      if (P.quit) choice = 2;                       // Q – menu
+      if (P.quit) choice = 3;                       // Q – mapa krain
       if (choice === 0) setState('play');
-      else if (choice === 1) { Sfx.toggleMute(); Sfx.select(); }
-      else if (choice === 2) { saveBest(); G.menuSel = 0; setState('menu'); }
+      else if (choice === 1) { Sfx.select(); startLevel(G.levelIndex); }
+      else if (choice === 2) { Sfx.select(); openOptions('pause'); }
+      else if (choice === 3) openMap(G.levelIndex);
       break;
     }
 
@@ -496,35 +678,79 @@ function update(dt) {
       updateEffects(dt);
       updateCamera(dt);
       if (G.stateT > 2.4) {
-        if (G.levelIndex + 1 < LEVELS.length) {
-          loadLevel(G.levelIndex + 1);
-          setState('card');
-        } else {
-          saveBest();
-          Sfx.win();
-          setState('end');
-        }
+        completeLevel();
+        G.resultSel = 0;
+        setState('result');
       }
       break;
     }
 
+    case 'result': {
+      // gwiazdki wskakują po kolei
+      for (let n = 0; n < 3; n++) {
+        const at = 0.5 + n * 0.4;
+        if (G.stateT >= at && G.stateT - dt < at && G.result.mask & (1 << n)) Sfx.star(n);
+      }
+      if (P.left) { G.resultSel = 0; Sfx.select(); }
+      if (P.right) { G.resultSel = 1; Sfx.select(); }
+      let go = P.confirm && G.stateT > 0.5;
+      for (const tap of Input.taps) {
+        const i = resultHit(tap);
+        if (i >= 0) { G.resultSel = i; go = true; }
+      }
+      if (P.pause || P.quit) openMap(G.levelIndex + 1);
+      else if (go && G.resultSel === 1) startLevel(G.levelIndex);
+      else if (go) openMap(G.levelIndex + 1);
+      break;
+    }
+
     case 'end':
-      if (G.stateT > 1.2 && (P.confirm || tapped)) setState('menu');
+      if (Math.random() < dt * 1.1) Sfx.firework();
+      if (G.stateT > 1.2 && (P.confirm || P.pause || tapped)) setState('menu');
       break;
   }
+}
+
+// Wspólna obsługa list opcji: zwraca numer zatwierdzonej opcji albo −1.
+function menuChoice(key, n, top) {
+  const P = Input.pressed;
+  if (P.up) { G[key] = (G[key] + n - 1) % n; Sfx.select(); }
+  if (P.down) { G[key] = (G[key] + 1) % n; Sfx.select(); }
+  let c = P.confirm && G.stateT > 0.1 ? G[key] : -1;
+  for (const tap of Input.taps) {
+    const i = menuHit(tap, n, top);
+    if (i >= 0) { G[key] = i; c = i; }
+  }
+  return c;
+}
+
+function openOptions(back) { G.optBack = back; G.optSel = 0; G.resetAsk = false; setState('options'); }
+function closeOptions() { Sfx.select(); G.resetAsk = false; setState(G.optBack); }
+
+function toggleFullscreen() {
+  const el = document.documentElement;
+  try {
+    const p = document.fullscreenElement ? document.exitFullscreen() : el && el.requestFullscreen && el.requestFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) { /* przeglądarka nie pozwala – trudno */ }
 }
 
 // ---------------------------------------------------------------- RYSOWANIE
 
 function renderWorld() {
   const rs = renderScale;
-  const camX = Math.round(G.cam.x * rs) / rs;
-  const camY = Math.round(G.cam.y * rs) / rs;
-  drawBackground(ctx, G.levelIndex, camX, camY, G.t);
+  const sh = G.state === 'pause' ? 0 : G.shake;
+  const camX = Math.round((G.cam.x + Math.sin(G.t * 71) * sh) * rs) / rs;
+  const camY = Math.round((G.cam.y + Math.cos(G.t * 57) * sh * 0.7) * rs) / rs;
+  const escape = LEVELS[G.levelIndex].escape;
+  drawBackground(ctx, G.land, camX, camY, G.t);
 
   ctx.save();
   ctx.translate(-camX, -camY);
+  for (const w of G.level.winds) w.draw(ctx, G.t);
   drawTiles(ctx, G.level, camX, camY);
+  for (const pl of G.level.platforms) if (onScreen(pl, camX)) pl.draw(ctx, G.t);
+  for (const sp of G.springs) if (onScreen(sp, camX)) sp.draw(ctx, G.t);
   for (const hz of G.level.hazards) drawHazard(ctx, hz, G.t);
   for (const r of G.runes) r.draw(ctx, G.t);
   // Kot siedzący w kuwecie (klatka 5 bez kuwety): tył kuwety za kotem, przedni brzeg przed nim.
@@ -532,13 +758,19 @@ function renderWorld() {
   const sitLitter = G.litterT > 0 ? G.litters.find(l => overlap(G.cat, l)) : null;
   for (const l of G.litters) l.draw(ctx, G.t, G.diarrhea > 0 && l === G.targetLitter, G.cat.S);
   for (const tr of G.treats) if (!tr.taken) tr.draw(ctx, G.t);
+  for (const g of G.golds) if (!g.taken) g.draw(ctx, G.t);
   for (const p of G.poops) p.draw(ctx, G.t);
   for (const e of G.enemies) e.draw(ctx);
 
   const c = G.cat;
+  for (const q of c.trail) {                       // smuga zrywu
+    ctx.globalAlpha = q.life * 2;
+    drawCat(ctx, c.def, q.x, q.y, c.S, q.f, 'jump', c.anim, null);
+  }
+  ctx.globalAlpha = 1;
   const blink = c.invuln > 0 && Math.floor(G.t * 12) % 2 === 0;
   if (G.poofT <= 0 && !blink) {
-    const v = c.visual(G.diarrhea > 0, G.t);
+    const v = c.visual(G.diarrhea > 0 || escape, G.t);
     let pose = v.pose;
     let m = v;
     if (G.litterT > 0) { pose = 'litter'; m = null; }
@@ -570,21 +802,33 @@ function renderWorld() {
   ctx.globalAlpha = 1;
   ctx.restore();
 
+  if (escape) drawChaseCloud(ctx, G.t);
   drawHUD(ctx, G);
+  if (G.state === 'play') drawHint(ctx, G);
 }
+
+function onScreen(o, camX) { return o.x < camX + VIEW_W + 40 && o.x + o.w > camX - 40; }
 
 function render() {
   ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
   ctx.imageSmoothingEnabled = false;
+  if (Assets.progress < 1 && performance.now() < 15000) { drawLoading(ctx, Assets.progress); return; }
   switch (G.state) {
     case 'menu': drawMenu(ctx, G.t, G.best, G.menuSel); break;
     case 'help': drawHelp(ctx, G.t); break;
+    case 'badges': drawBadges(ctx, G.t); break;
+    case 'options': if (G.optBack === 'pause') renderWorld(); drawOptions(ctx, G.t, G.optSel, G.optBack); break;
+    case 'intro': drawIntro(ctx, G.t, G.stateT, G.introPage, CATS[G.catIndex]); break;
+    case 'map': drawMap(ctx, G); break;
+    case 'result': renderWorld(); drawResult(ctx, G); break;
     case 'select': drawSelect(ctx, G.t, G.catIndex); break;
     case 'card': drawCard(ctx, G.t, G.levelIndex, CATS[G.catIndex]); break;
     case 'play': case 'grow': renderWorld(); break;
     case 'pause': renderWorld(); drawPause(ctx, G.pauseSel, G.t); break;
-    case 'end': drawEnd(ctx, G.t, CATS[G.catIndex], G.score, G.best, G.newRecord); break;
+    case 'end': drawEnd(ctx, G); break;
   }
+  drawIris(ctx, G.iris);
+  drawToasts(ctx, G);
 }
 
 // ---------------------------------------------------------------- PĘTLA
@@ -596,12 +840,16 @@ let last = performance.now();
 function frame(now) {
   acc += Math.min(0.1, (now - last) / 1000);
   last = now;
+  Input.pollPad();
   while (acc >= STEP) {
     update(STEP);
     Input.endFrame();
     acc -= STEP;
   }
   render();
+  const inWorld = G.state === 'play' || G.state === 'grow';
+  document.body.classList.toggle('winieta', inWorld);
+  document.body.classList.toggle('sraczka', inWorld && (G.diarrhea > 0 || !!LEVELS[G.levelIndex].escape));
   requestAnimationFrame(frame);
 }
 
@@ -642,8 +890,21 @@ function frame(now) {
     G.cat.placeAt(29 * TILE + 16, 11 * TILE);
     setState('play');
   } else if (location.hash.includes('koniec')) {
-    G.score = 1234;
+    G.levelIndex = LEVELS.length - 1;
     setState('end');
+  } else if (location.hash.includes('mapa')) {
+    openMap(Save.data.unlocked);
+  } else if (location.hash.includes('wynik')) {
+    loadLevel(0);
+    G.result = { mask: 5, time: 82, fails: 0, score: 240, old: 0 };
+    setState('result');
+  } else if (location.hash.includes('odznaki')) {
+    setState('badges');
+  } else if (location.hash.includes('opcje')) {
+    openOptions('menu');
+  } else if (location.hash.includes('wstep')) {
+    G.introPage = Math.min(INTRO.length - 1, +(location.hash.match(/wstep=(\d)/) || [0, 1])[1] - 1);
+    setState('intro');
   } else if (location.hash.includes('pomoc')) {
     setState('help');
   } else if (location.hash.includes('wybor')) {

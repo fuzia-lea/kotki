@@ -63,6 +63,8 @@ const Sfx = (() => {
   return {
     unlock: ensure,
     get muted() { return muted; },
+    get context() { return ctx; },
+    get output() { return master; },
     toggleMute() {
       muted = !muted;
       try { localStorage.setItem('kotek_muted', muted ? '1' : '0'); } catch (e) { /* brak dostępu */ }
@@ -71,7 +73,17 @@ const Sfx = (() => {
     },
 
     jump()  { tone(320, 0.14, 'square', 0.12, 640); },
-    treat() { tone(880, 0.08, 'sine', 0.3); tone(1320, 0.14, 'sine', 0.3, null, 0.07); },
+    // kolejne smaczki zjedzone szybko po sobie brzmią coraz wyżej (n = długość serii)
+    treat(n = 0) { const k = Math.pow(2, [0, 2, 4, 7, 9, 12][Math.min(n, 5)] / 12); tone(880 * k, 0.08, 'sine', 0.3); tone(1320 * k, 0.14, 'sine', 0.3, null, 0.07); },
+    doubleJump() { tone(480, 0.14, 'triangle', 0.22, 960); noise(0.12, 0.08, 3000); },
+    dash()  { noise(0.2, 0.3, 1800); tone(700, 0.16, 'sawtooth', 0.07, 220); },
+    spring(){ tone(220, 0.28, 'triangle', 0.35, 900); tone(330, 0.2, 'sine', 0.2, 1200, 0.05); },
+    crumble(){ noise(0.3, 0.22, 500, 0, 'lowpass'); noise(0.2, 0.18, 900, 0.18, 'lowpass'); },
+    land()  { noise(0.06, 0.12, 300, 0, 'lowpass'); },
+    gold()  { [1047, 1319, 1568, 2093, 2637].forEach((f, i) => tone(f, 0.4, 'sine', 0.2, null, i * 0.07)); },
+    star(n) { tone([784, 988, 1319][n] || 784, 0.45, 'triangle', 0.3); tone(([784, 988, 1319][n] || 784) * 2, 0.3, 'sine', 0.12, null, 0.03); },
+    badge() { [784, 1175, 1568].forEach((f, i) => tone(f, 0.22, 'triangle', 0.18, null, i * 0.08)); },
+    firework() { noise(0.5, 0.12, 700, 0, 'lowpass'); tone(1800, 0.3, 'sine', 0.05, 500); },
     crack() { noise(0.07, 0.25, 4500, 0, 'highpass'); tone(2600, 0.09, 'triangle', 0.12, 1800); tone(3400, 0.12, 'sine', 0.08, null, 0.03); },
     chomp() { noise(0.05, 0.3, 1200, 0, 'lowpass'); noise(0.05, 0.25, 1000, 0.09, 'lowpass'); },
     select(){ tone(660, 0.06, 'square', 0.1); },

@@ -2,9 +2,12 @@
 // Każdy obiekt najpierw próbuje użyć grafiki PNG z assets/, a jeśli jej nie ma – rysuje kształt zastępczy.
 
 const CATS = [
-  { id: 'szprotek', name: 'Szprotek', body: '#9aa4b0', dark: '#646d79', belly: '#dfe4ea', eye: '#ffd23a', ear: '#e9a3b4', stripes: true },
-  { id: 'fuzia',    name: 'Fuzia',    body: '#2b2733', dark: '#16141b', belly: '#3b3644', eye: '#b65cff', ear: '#6b4a5c', stripes: false },
-  { id: 'klaczek',  name: 'Kłaczek',  body: '#f6f3ec', dark: '#d6cebf', belly: '#ffffff', eye: '#4dff6a', ear: '#f3b1c0', fluffy: true },
+  { id: 'szprotek', name: 'Szprotek', body: '#9aa4b0', dark: '#646d79', belly: '#dfe4ea', eye: '#ffd23a', ear: '#e9a3b4', stripes: true,
+    ability: 'dash', trait: 'Zryw', hint: 'Zryw Szprotka: naciśnij Shift, w biegu albo w locie', hintTouch: 'Zryw Szprotka: przycisk z błyskawicą' },
+  { id: 'fuzia',    name: 'Fuzia',    body: '#2b2733', dark: '#16141b', belly: '#3b3644', eye: '#b65cff', ear: '#6b4a5c', stripes: false,
+    ability: 'double', trait: 'Podwójny skok', hint: 'Fuzia potrafi odbić się od powietrza: skocz drugi raz w locie' },
+  { id: 'klaczek',  name: 'Kłaczek',  body: '#f6f3ec', dark: '#d6cebf', belly: '#ffffff', eye: '#4dff6a', ear: '#f3b1c0', fluffy: true,
+    ability: 'glide', trait: 'Puszyste szybowanie', hint: 'Kłaczek szybuje na futerku: w locie przytrzymaj skok' },
 ];
 
 // Rozmiar kotka w kolejnych krainach (w kafelkach).
@@ -16,7 +19,7 @@ function catPhysics(levelIndex) {
   const jumpTiles = 3.2 + 0.3 * i;
   return {
     speed: 150 + 14 * i,
-    gravity,
+    gravity, jumpTiles,
     jumpV: Math.sqrt(2 * gravity * jumpTiles * TILE),
   };
 }
@@ -35,6 +38,13 @@ class Cat {
     this.jumpBuf = 0;
     this.anim = 0;
     this.invuln = 0;
+    this.ride = null;               // platforma, na której kot stoi
+    this.dashT = 0; this.dashCd = 0; this.dashDir = 1;
+    this.airDash = true; this.airJump = true;
+    this.gliding = false;
+    this.launched = false;          // wybicie ze sprężynki / stworka: bez skracania skoku
+    this.fx = [];                   // zdarzenia dla gry: 'dash', 'double'
+    this.trail = [];                // smuga zrywu
     // --- animacja (tylko wygląd, nie wpływa na fizykę) ---
     this.sy = 1; this.syV = 0;      // sprężyna rozciągnięcia/przysiadu (1 = normalnie)
     this.flip = 1;                  // płynne zawracanie: od -1 do 1
@@ -61,37 +71,103 @@ class Cat {
     this.x = cx - this.w / 2;
     this.y = bottom - this.h;
     this.vx = 0; this.vy = 0;
+    this.ride = null; this.dashT = 0; this.gliding = false; this.launched = false;
+    this.trail.length = 0;
   }
 
   get cx() { return this.x + this.w / 2; }
   get bottom() { return this.y + this.h; }
 
+  // Mniejszy prostokąt do kolizji z przeszkodami i stworkami – muśnięcie futerkiem nie boli.
+  get hurt() { return { x: this.x + this.w * 0.17, y: this.y + this.h * 0.12, w: this.w * 0.66, h: this.h * 0.88 }; }
+
   update(dt, level) {
     const p = this.phys;
+    const ab = this.def.ability;
     const dir = (Input.held.right ? 1 : 0) - (Input.held.left ? 1 : 0);
-    const target = dir * p.speed;
-    const accel = this.onGround ? 1800 : 1200;
-    if (this.vx < target) this.vx = Math.min(target, this.vx + accel * dt);
-    else if (this.vx > target) this.vx = Math.max(target, this.vx - accel * dt);
-    if (dir) this.facing = dir;
 
+    // jazda na ruchomej płycie
+    if (this.ride) {
+      if (this.ride.gone) this.ride = null;
+      else { this.x += this.ride.dx; this.y = this.ride.y - this.h; }
+    }
+
+    // zryw (Szprotek)
+    this.dashCd -= dt;
+    if (ab === 'dash' && Input.pressed.ability && this.dashT <= 0 && this.dashCd <= 0 && this.airDash) {
+      this.dashDir = dir || this.facing;
+      this.dashT = 0.17; this.dashCd = 0.45;
+      this.airDash = this.onGround;
+      this.fx.push('dash');
+      Sfx.dash();
+    }
+
+    if (this.dashT > 0) {
+      this.dashT -= dt;
+      this.vx = this.dashDir * p.speed * (this.dashT > 0 ? 2.5 : 1);
+      this.vy = 0;
+      this.facing = this.dashDir;
+    } else {
+      const target = dir * p.speed;
+      const accel = this.onGround ? 1800 : 1200;
+      if (this.vx < target) this.vx = Math.min(target, this.vx + accel * dt);
+      else if (this.vx > target) this.vx = Math.max(target, this.vx - accel * dt);
+      if (dir) this.facing = dir;
+    }
+
+    if (this.onGround) { this.airDash = true; this.airJump = true; this.launched = false; }
     this.coyote = this.onGround ? 0.1 : this.coyote - dt;
     this.jumpBuf = Input.pressed.jump ? 0.13 : this.jumpBuf - dt;
     if (this.jumpBuf > 0 && this.coyote > 0) {
       this.vy = -p.jumpV;
       this.jumpBuf = 0;
       this.coyote = 0;
+      this.dashT = 0;
+      this.launched = false;
       Sfx.jump();
+    } else if (ab === 'double' && Input.pressed.jump && this.airJump && !this.onGround) {
+      // drugi skok w powietrzu (Fuzia)
+      this.vy = -p.jumpV * 0.82;
+      this.airJump = false; this.jumpBuf = 0; this.launched = false;
+      this.sy = 1.14; this.syV = 0;
+      this.fx.push('double');
+      Sfx.doubleJump();
     }
+    if (this.vy >= 0) this.launched = false;
     // Krótkie naciśnięcie = niższy skok.
-    if (!Input.held.jump && this.vy < -p.jumpV * 0.45) this.vy = -p.jumpV * 0.45;
+    if (!Input.held.jump && !this.launched && this.vy < -p.jumpV * 0.45) this.vy = -p.jumpV * 0.45;
 
-    this.vy = Math.min(this.vy + p.gravity * dt, 900);
+    if (this.dashT <= 0) this.vy = Math.min(this.vy + p.gravity * dt, 900);
+    // szybowanie (Kłaczek)
+    this.gliding = ab === 'glide' && !!Input.held.jump && !this.onGround && this.vy > 80;
+    if (this.gliding) this.vy = 80;
+    // podmuch wiatru unosi do góry
+    this.windy = level.winds.some(z => z.holds(this));
+    if (this.windy && this.vy > -WIND_LIFT) { this.vy = Math.max(this.vy - (p.gravity + 1100) * dt, -WIND_LIFT); this.launched = true; }
+
     this.prevBottom = this.bottom;
     moveBody(level, this, dt);
+    this.landOnPlatforms(level);
 
     this.animate(dt, dir);
     if (this.invuln > 0) this.invuln -= dt;
+  }
+
+  // Platformy jednostronne: liczy się tylko opadanie na wierzch.
+  landOnPlatforms(level) {
+    this.ride = null;
+    if (this.vy < 0) return;
+    for (const pl of level.platforms) {
+      if (pl.gone) continue;
+      if (this.x + this.w * 0.85 < pl.x || this.x + this.w * 0.15 > pl.x + pl.w) continue;
+      if (this.prevBottom > Math.max(pl.y, pl.prevY) + 4 || this.bottom < pl.y) continue;
+      this.y = pl.y - this.h;
+      this.vy = 0;
+      this.onGround = true;
+      this.ride = pl;
+      pl.step();
+      return;
+    }
   }
 
   // Animacja: galop, wybicie, lądowanie, zawracanie, oddech, siadanie.
@@ -182,6 +258,8 @@ class Cat {
       shake = Math.sin(t * 50) * S * 0.035;
       sy *= 0.97;                       // „zaciśnięty” kotek
     }
+    if (this.dashT > 0) { pose = 'jump'; sy = 0.86; rot = 0; }
+    if (this.gliding) { pose = 'jump'; sy = 0.9 + Math.sin(t * 9) * 0.02; rot = Math.sin(t * 4) * 0.07; }
     sx = 2 - sy;                          // zachowaj objętość: niższy = szerszy
     sx = 1 + (sx - 1) * 0.6;
     const flip = Math.sign(this.flip || 1) * Math.max(0.5, Math.abs(this.flip));
@@ -222,6 +300,7 @@ function drawCat(ctx, def, x, bottom, S, facing, pose, t, m) {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, f * fw, 0, fw, img.height, -size / 2, -size, size, size);
     drawEyeGlow(ctx, def.id, f, size);
+    if (Save.allGold()) drawCrown(ctx, def.id, f, size);
   } else {
     drawCatShape(ctx, def, S / 32, pose === 'sit' ? 'stand' : pose, t);
   }
@@ -582,9 +661,11 @@ class Litter {
   constructor(o) {
     this.x = o.x - 4; this.y = o.y + 14; this.w = 40; this.h = 18;
   }
+  get backImg() { return Assets.get('litter'); }
+  get frontImg() { return Assets.get('litter_front'); }
   // Kuweta rośnie razem z kotem: 44 px przy najmniejszym kocie (S = 24).
   box(S = 24) {
-    const img = Assets.get('litter');
+    const img = this.backImg;
     const w = 44 + (S - 24) * 0.75;
     const h = img ? w * img.height / img.width : 16;
     const cx = this.x + this.w / 2, bottom = this.y + this.h + 1;
@@ -597,7 +678,7 @@ class Litter {
     return frontY + 2 + S * 1.15 * (256 - L.front) / 256;
   }
   drawFront(ctx, S) {
-    const front = Assets.get('litter_front');
+    const front = this.frontImg;
     const b = this.box(S);
     if (front) ctx.drawImage(front, b.x, b.y, b.w, b.h);
   }

@@ -1,48 +1,16 @@
-// Uruchamia kod gry w Node z atrapą przeglądarki i symuluje rozgrywkę.
-const fs = require('fs');
-const vm = require('vm');
-const path = require('path');
-const ROOT = path.resolve(__dirname, "../..");
-
-const noop = () => {};
-const ctxProxy = new Proxy({}, {
-  get: (t, k) => {
-    if (k in t) return t[k];
-    if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => ({ addColorStop: noop });
-    if (k === 'measureText') return () => ({ width: 10 });
-    return noop;
-  },
-  set: (t, k, v) => { t[k] = v; return true; },
-});
-const el = () => ({ addEventListener: noop, classList: { add: noop, remove: noop, toggle: noop }, getContext: () => ctxProxy, style: {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 360 }) });
-const store = {};
-const sandbox = {
-  window: { addEventListener: noop, innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1 },
-  document: { getElementById: el, body: el() },
-  Image: class { set src(v) { this._src = v; } },
-  localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
-  performance: { now: () => 0 },
-  requestAnimationFrame: noop,
-  location: { hash: '' },
-  navigator: {},
-  console, Math, JSON,
-};
-sandbox.window.AudioContext = undefined;
-vm.createContext(sandbox);
-const files = ['assets', 'audio', 'input', 'levels', 'physics', 'oczy_kotow', 'entities', 'screens', 'game'];
-let code = files.map(f => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8')).join('\n;\n');
-code += '\n;globalThis.__ = { G, update, render, Input, LEVELS, loadLevel, setState, CATS };';
-vm.runInContext(code, sandbox, { filename: 'game-bundle.js' });
-const { G, update, render, Input, LEVELS, loadLevel, setState } = sandbox.__;
-const STEP = 1 / 120;
-function step(n = 1) { for (let i = 0; i < n; i++) { update(STEP); Input.endFrame(); } }
+// Symulacja rozgrywki w Node: node narzedzia/testy/symulacja.js
+const assert = require('assert');
+const { G, update, render, Input, LEVELS, loadLevel, setState, CATS, Save, STEP, step, storage } = require('./atrapa.js');
+const ok = m => console.log('OK  ' + m);
 
 // 1) Render wszystkich ekranów bez wyjątków
-for (const s of ['menu', 'select']) { setState(s); step(10); render(); }
+for (const s of ['menu', 'select', 'help', 'badges', 'options', 'map', 'intro']) { setState(s); step(10); render(); }
 G.catIndex = 1; loadLevel(0); setState('card'); render();
 setState('play'); step(10); render();
-setState('pause'); render(); setState('end'); render();
-console.log('render OK');
+setState('pause'); render();
+for (let i = 0; i < LEVELS.length; i++) { loadLevel(i); setState('play'); step(30); assert.equal(G.state, 'play'); render(); }
+setState('end'); step(5); render();
+ok('wszystkie ekrany i krainy się rysują');
 
 // 2) Bot: idzie w prawo, skacze przed przepaścią/ścianą/przeszkodą, zbiera smaczki.
 function botRun(li, maxSec = 120) {
@@ -75,39 +43,86 @@ function botRun(li, maxSec = 120) {
   Input.held.right = false; Input.held.jump = false;
   const total = G.treats.filter(t => !t.rotten).length;
   const taken = G.treats.filter(t => !t.rotten && t.taken).length;
-  return { level: li + 1, state: G.state, collected: G.collected, required: LEVELS[li].required, totalTreats: total, takenAll: taken, fails, reachedX: Math.round(maxX / 32) + '/' + L.w, runesLit: G.runes.filter(r => r.lit).length + '/' + G.runes.length };
+  return { level: li + 1, state: G.state, collected: G.collected, required: LEVELS[li].required, totalTreats: total, takenAll: taken, fails, time: Math.round(G.levelTime), reachedX: Math.round(maxX / 32) + '/' + L.w, runesLit: G.runes.filter(r => r.lit).length + '/' + G.runes.length };
 }
-for (let i = 0; i < LEVELS.length; i++) console.log(JSON.stringify(botRun(i)));
+for (let i = 0; i < LEVELS.length; i++) console.log('bot', JSON.stringify(botRun(i)));
 
-// 3) Sraczka: zjedz zepsuty smaczek i nie zdąż → cofnięcie
+// 3) Sraczka: zepsuty smaczek, spóźnienie, kuweta
+G.toasts.length = 0;
 loadLevel(0); setState('play');
-const rot = G.treats.find(t => t.rotten);
-G.cat.placeAt(rot.cx, rot.y + rot.h + 6); step(2);
-console.log('sraczka po zjedzeniu:', G.diarrhea.toFixed(2), 'kuweta:', !!G.targetLitter);
+const eat = () => { const r = G.treats.find(t => t.rotten && !t.taken); G.cat.placeAt(r.cx, r.y + r.h + 6); step(2); };
+eat();
+assert(G.diarrhea > 4.9 && G.targetLitter);
 step(Math.ceil(5.2 / STEP));
-console.log('po 5 s: diarrhea', G.diarrhea, 'plopT', G.plopT.toFixed(2), 'kupek', G.poops.length, 'kupka na gruncie y', G.poops[0] && (G.poops[0].y + G.poops[0].h), 'kot bottom', G.cat.bottom);
-step(Math.ceil(0.95 / STEP));
-console.log('po plum: poofT>0', G.poofT > 0);
+assert(G.diarrhea === 0 && G.poops.length === 1 && G.plopT > 0);
+step(Math.ceil(0.95 / STEP)); assert(G.poofT > 0);
 step(120);
-console.log('respawn at checkpoint', Math.round(G.cat.cx), G.checkpoint.x);
-// zdąż do kuwety
-const rot2 = G.treats.find(t => t.rotten && !t.taken);
-G.cat.placeAt(rot2.cx, rot2.y + rot2.h + 6); step(2);
-const lit = G.targetLitter; const s0 = G.score;
-G.cat.placeAt(lit.x + lit.w / 2, lit.y + lit.h); step(2);
-console.log('w kuwecie litterT', G.litterT.toFixed(2)); step(200);
-console.log('po kuwecie diarrhea', G.diarrhea, 'score +', G.score - s0);
+assert(Math.abs(G.cat.cx - G.checkpoint.x) < 2 && G.fails === 1 && Save.data.ach.plum);
+eat();
+const lit = G.targetLitter, s0 = G.score;
+G.cat.placeAt(lit.x + lit.w / 2, lit.y + lit.h); step(2); assert(G.litterT > 1);
+step(200); assert(G.diarrhea === 0 && G.score - s0 === 50);
+ok('sraczka: spóźnienie cofa do kamienia, kuweta daje +50');
 
-// 4) Przejście całej gry: przenoś kota do smaczków
-setState('menu'); G.score = 0;
-loadLevel(0); setState('play');
-for (let li = 0; li < LEVELS.length; li++) {
-  for (const tr of G.treats.filter(t => !t.rotten)) {
-    if (G.state !== 'play') break;
-    G.cat.placeAt(tr.cx, tr.y + tr.h + 4); step(1);
-  }
-  step(Math.ceil(2.6 / STEP));
-  console.log('po poziomie', li + 1, 'state', G.state, 'levelIndex', G.levelIndex, 'scale', G.cat.scale);
-  if (G.state === 'card') setState('play');
+// 4) Umiejętności: Szprotek leci dalej, Fuzia skacze wyżej, Kłaczek opada wolniej
+function jumpWith(ci, act) {
+  G.catIndex = ci; loadLevel(0); setState('play'); G.enemies.length = 0; step(30);
+  Input.pressed.jump = true; Input.held.jump = true;
+  const x0 = G.cat.x, y0 = G.cat.y; let top = y0, n = 0;
+  do { act(n); step(1); top = Math.min(top, G.cat.y); n++; } while (!G.cat.onGround && n < 600);
+  Input.held.jump = false;
+  return { up: y0 - top, dx: G.cat.x - x0, time: n * STEP };
 }
-console.log('rekord zapisany:', store.kotek_best, 'state', G.state);
+const base = jumpWith(0, () => {});
+const dash = jumpWith(0, n => { if (n === 40) Input.pressed.ability = true; });
+const dbl = jumpWith(1, n => { if (n === 40) Input.pressed.jump = true; });
+const gli = jumpWith(2, () => {});
+assert(dash.dx > base.dx + 50, 'zryw'); assert(dbl.up > base.up * 1.4, 'podwójny skok'); assert(gli.time > base.time * 1.8, 'szybowanie');
+ok(`umiejętności: zryw +${Math.round(dash.dx - base.dx)} px, podwójny skok ${(dbl.up / 32).toFixed(1)} kafelka, szybowanie ${gli.time.toFixed(1)} s`);
+
+// 5) Elementy krain
+G.catIndex = 0; loadLevel(1); setState('play'); G.enemies.length = 0;
+const cr = G.level.platforms.find(p => 'shake' in p);
+G.cat.placeAt(cr.x + cr.w / 2, cr.y - 6); step(30); assert(G.cat.onGround && cr.shake > 0);
+step(70); assert(cr.gone > 0 && !G.cat.onGround); step(400); assert(cr.gone === 0);
+loadLevel(2); setState('play');
+const mv = G.level.platforms.find(p => p.mx);
+G.cat.placeAt(mv.x + mv.w / 2, mv.y - 6); step(20); const rel = G.cat.cx - mv.x; step(300);
+assert(G.cat.onGround && Math.abs(G.cat.cx - mv.x - rel) < 1.5, 'płyta niesie kota');
+loadLevel(3); setState('play');
+const w = G.level.winds[0]; G.cat.placeAt(w.x + w.w / 2, 11 * 32); const y1 = G.cat.y; step(120); assert(G.cat.y < y1 - 100, 'wiatr unosi');
+loadLevel(0); setState('play');
+const sp = G.springs[0]; G.cat.placeAt(sp.x + 15, sp.y - 20); let hi = 1e9; for (let i = 0; i < 90; i++) { step(1); hi = Math.min(hi, G.cat.bottom); }
+assert(sp.y - hi > 5.5 * 32, 'sprężynka');
+ok('kruszące się kamienie, ruchome płyty, wiatr i sprężynki działają');
+
+// 6) Przejście całej gry od zera: gwiazdki, złote rybki, mapa, finał, zapis
+const press = a => { Input.pressed[a] = true; step(1); };
+Save.reset(); G.catIndex = 0; setState('menu'); step(20);
+press('confirm'); step(30); assert.equal(G.state, 'select');
+press('confirm'); step(40); assert.equal(G.state, 'intro');
+for (let i = 0; i < 3; i++) { press('confirm'); step(40); }
+assert.equal(G.state, 'card');
+for (let li = 0; li < 5; li++) {
+  step(60); press('confirm'); assert.equal(G.state, 'play'); assert.equal(G.levelIndex, li);
+  G.enemies.length = 0; G.level.hazards.length = 0;
+  for (const g of G.golds) { G.cat.placeAt(g.x + 14, g.y + 20); step(1); }
+  for (const tr of G.treats.filter(t => !t.rotten)) { if (G.state !== 'play') break; G.cat.placeAt(tr.cx, tr.y + tr.h + 4); step(1); }
+  assert.equal(G.state, 'grow'); step(Math.ceil(2.6 / STEP));
+  assert.equal(G.state, 'result'); render(); assert.equal(Save.data.stars[li], 7);
+  step(120); press('confirm'); assert.equal(G.state, 'map'); assert.equal(G.mapSel, li + 1); render();
+  step(40); press('confirm'); assert.equal(G.state, 'card');
+}
+step(60); press('confirm'); assert(LEVELS[G.levelIndex].escape);
+G.enemies.length = 0; G.cat.placeAt(G.goldLitter.x + 20, G.goldLitter.y + 18); step(3); assert(G.litterT > 0);
+step(Math.ceil(2.4 / STEP)); assert.equal(G.state, 'end'); render();
+assert.equal(Save.totalStars(), 18); assert.equal(Save.totalGold(), 15); assert(Save.allGold() && Save.data.ach.ulga && Save.data.ach.polow && Save.data.ach.gwiazdy);
+assert.equal(+storage.kotek_best, Save.totalScore());
+Save.load(); assert.equal(Save.totalStars(), 18);
+storage.kotek_postep = '{"stars":"x","unlocked":99,"gold":[null,900]}'; Save.load(); assert(Save.data.unlocked === 5 && Save.totalStars() === 0);
+ok('cała gra: 18 gwiazdek, 15 złotych rybek, finał, zapis i odporność na uszkodzony zapis');
+
+// 7) Ucieczka: stanie w miejscu = chmura dogania; pauza po utracie fokusu
+Save.reset(); loadLevel(5); setState('play'); G.enemies.length = 0; step(Math.ceil(5 / STEP)); assert(G.fails >= 1);
+setState('play'); press('blur'); assert.equal(G.state, 'pause');
+ok('chmura w Wielkiej Ucieczce goni, utrata fokusu wstrzymuje grę');

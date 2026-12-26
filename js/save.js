@@ -1,0 +1,77 @@
+// Zapis gry w przeglądarce (localStorage): postęp, gwiazdki, złote rybki, osiągnięcia, opcje.
+
+const store = {
+  get(key, def) {
+    try { const v = localStorage.getItem(key); return v === null ? def : JSON.parse(v); } catch (e) { return def; }
+  },
+  set(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* brak dostępu – gra działa dalej */ }
+  },
+};
+
+const ACHIEVEMENTS = [
+  { id: 'mniam',    icon: '🐟', name: 'Mniam!',              desc: 'Ukończ pierwszą krainę.' },
+  { id: 'lapki',    icon: '🐾', name: 'Czyste łapki',        desc: 'Ukończ krainę bez żadnej wpadki.' },
+  { id: 'sekunda',  icon: '⏱', name: 'Ostatnia sekunda',    desc: 'Wskocz do kuwety, gdy została niecała sekunda.' },
+  { id: 'plum',     icon: '💩', name: 'Plum!',               desc: 'Nie zdąż do kuwety. Zdarza się najlepszym.' },
+  { id: 'kolysanka', icon: '💤', name: 'Kołysanka',          desc: 'Uśpij razem 15 stworków.' },
+  { id: 'hopsa',    icon: '🦘', name: 'Hopsa, hopsa',        desc: 'Uśpij dwa stworki bez dotykania ziemi.' },
+  { id: 'strzala',  icon: '⚡', name: 'Kot jak strzała',     desc: 'Zdobądź gwiazdkę za czas w trzech krainach.' },
+  { id: 'drzemka',  icon: '🌙', name: 'Koci obowiązek',      desc: 'Posiedź w bezruchu przez 10 sekund.' },
+  { id: 'rodzina',  icon: '🐈', name: 'Kocia rodzina',       desc: 'Ukończ dowolną krainę każdym z trzech kotów.' },
+  { id: 'polow',    icon: '✨', name: 'Złoty połów',         desc: 'Znajdź wszystkie złote rybki.' },
+  { id: 'gwiazdy',  icon: '⭐', name: 'Gwiazdozbiór',        desc: 'Zdobądź wszystkie gwiazdki.' },
+  { id: 'ulga',     icon: '👑', name: 'Wielka Ulga',         desc: 'Dobiegnij do Złotej Kuwety.' },
+];
+
+const GOLD_PER_LAND = 3;
+
+const Save = (() => {
+  const KEY = 'kotek_postep';
+  const fresh = () => ({ unlocked: 0, stars: [], best: [], gold: [], ach: {}, stomps: 0, cats: {}, intro: false, shake: true });
+  let d = fresh();
+
+  // Odczyt odporny na uszkodzony lub stary zapis: przyjmujemy tylko pola właściwego typu.
+  function load() {
+    const raw = store.get(KEY, null);
+    d = fresh();
+    if (!raw || typeof raw !== 'object') return;
+    const nums = a => (Array.isArray(a) ? a.slice(0, LEVELS.length).map(v => Math.max(0, v | 0)) : []);
+    d.unlocked = Math.max(0, Math.min(LEVELS.length - 1, raw.unlocked | 0));
+    d.stars = nums(raw.stars).map(v => v & 7);
+    d.gold = nums(raw.gold).map(v => v & 7);
+    d.best = nums(raw.best);
+    d.stomps = Math.max(0, raw.stomps | 0);
+    for (const a of ACHIEVEMENTS) if (raw.ach && raw.ach[a.id]) d.ach[a.id] = 1;
+    for (const c of ['szprotek', 'fuzia', 'klaczek']) if (raw.cats && raw.cats[c]) d.cats[c] = 1;
+    d.intro = !!raw.intro;
+    d.shake = raw.shake !== false;
+  }
+  const flush = () => store.set(KEY, d);
+  const bits = v => ((v & 1) + ((v >> 1) & 1) + ((v >> 2) & 1));
+  const sum = a => a.reduce((s, v) => s + (v || 0), 0);
+  load();
+
+  return {
+    get data() { return d; },
+    flush, load,
+    reset() { const shake = d.shake; d = fresh(); d.shake = shake; flush(); store.set('kotek_best', 0); },
+    stars: i => bits(d.stars[i] || 0),
+    totalStars: () => sum(d.stars.map(bits)),
+    maxStars: () => LEVELS.length * 3,
+    hasGold: (i, n) => !!((d.gold[i] || 0) & (1 << n)),
+    totalGold: () => sum(d.gold.map(bits)),
+    maxGold: () => LEVELS.filter(l => !l.escape).length * GOLD_PER_LAND,
+    allGold() { return this.totalGold() >= this.maxGold(); },
+    totalScore: () => sum(d.best),
+    addGold(i, n) { d.gold[i] = (d.gold[i] || 0) | (1 << n); flush(); },
+    // Zapis ukończonej krainy; mask: 1 = ukończona, 2 = czas, 4 = bez wpadek.
+    finish(i, mask, score, catId) {
+      d.stars[i] = (d.stars[i] || 0) | mask;
+      d.best[i] = Math.max(d.best[i] || 0, score);
+      d.unlocked = Math.max(d.unlocked, Math.min(LEVELS.length - 1, i + 1));
+      d.cats[catId] = 1;
+      flush();
+    },
+  };
+})();

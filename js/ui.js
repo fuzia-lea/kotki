@@ -1,0 +1,335 @@
+// Ekrany i nakładki: wczytywanie, wstęp, mapa krain, wynik, odznaki, opcje, zakończenie, podpowiedzi.
+
+function clock(s) {
+  const v = Math.floor(s);
+  return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
+}
+
+// Tekst łamany do szerokości maxW, wyśrodkowany; y = środek pierwszego wiersza. Zwraca liczbę wierszy.
+function wrapped(ctx, str, x, y, size, maxW, color = '#fff', lineH = size * 1.45) {
+  ctx.font = `bold ${size}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+  const lines = [''];
+  for (const w of str.split(' ')) {
+    const cur = lines[lines.length - 1];
+    if (cur && ctx.measureText(cur + ' ' + w).width > maxW) lines.push(w);
+    else lines[lines.length - 1] = cur ? cur + ' ' + w : w;
+  }
+  lines.forEach((l, i) => text(ctx, l, x, y + i * lineH, size, color));
+  return lines.length;
+}
+
+function star(ctx, x, y, r, on) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+  }
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(1.5, r * 0.16);
+  ctx.strokeStyle = on ? '#8a5a00' : 'rgba(255,255,255,0.35)';
+  ctx.fillStyle = on ? '#ffd23a' : 'rgba(15,10,30,0.6)';
+  ctx.fill(); ctx.stroke();
+}
+
+function dim(ctx, a) { ctx.fillStyle = `rgba(10,8,24,${a})`; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+function hintLine(ctx, t, str, y = 342) { if (Math.sin(t * 4) > -0.3) text(ctx, str, VIEW_W / 2, y, 13, '#ffe36b'); }
+
+// ---------------------------------------------------------------- NAKŁADKI
+
+function drawLoading(ctx, k) {
+  ctx.fillStyle = '#0d0b16'; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  text(ctx, 'Kotek ostrzy pazurki…', VIEW_W / 2, 160, 20, '#ffe9a8');
+  ctx.fillStyle = 'rgba(255,255,255,0.15)'; roundRect(ctx, VIEW_W / 2 - 110, 188, 220, 10, 5);
+  ctx.fillStyle = '#ffe36b'; roundRect(ctx, VIEW_W / 2 - 110, 188, Math.max(10, 220 * k), 10, 5);
+}
+
+// Przejście między ekranami: koło odsłaniające obraz (w grze – wokół kota).
+function drawIris(ctx, k) {
+  if (k >= 1) return;
+  let x = VIEW_W / 2, y = VIEW_H / 2;
+  if (G.state === 'play' && G.cat) { x = G.cat.cx - G.cam.x; y = G.cat.y - G.cam.y; }
+  const r = k * k * 760;
+  ctx.fillStyle = '#0d0b16';
+  ctx.beginPath(); ctx.rect(0, 0, VIEW_W, VIEW_H); ctx.arc(x, y, r, 0, Math.PI * 2, true); ctx.fill();
+}
+
+function drawVignette(ctx, sick) {
+  const g = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, 190, VIEW_W / 2, VIEW_H / 2, 400);
+  const pulse = 0.45 + Math.sin(G.t * 7) * 0.1;
+  g.addColorStop(0, 'rgba(8,4,24,0)');
+  g.addColorStop(1, sick ? `rgba(90,150,20,${pulse})` : 'rgba(8,4,24,0.45)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+}
+
+function drawToasts(ctx, g) {
+  const o = g.toasts[0];
+  if (!o) return;
+  const k = Math.min(1, o.t * 4, (3.4 - o.t) * 4), e = 1 - Math.pow(1 - Math.max(0, k), 3);
+  const w = 214, x = VIEW_W - 8 - w * e, y = 8;
+  panel(ctx, x, y, w, 44, 'rgba(40,25,70,0.93)');
+  ctx.fillStyle = '#ffe36b'; ctx.fillRect(x, y + 8, 3, 28);
+  text(ctx, o.a.icon, x + 25, y + 23, 22, '#fff', 'center', null);
+  text(ctx, 'Nowa odznaka', x + 47, y + 14, 10, '#cfc8ee', 'left', null);
+  text(ctx, o.a.name, x + 47, y + 30, 14, '#ffe36b', 'left', null);
+}
+
+// Podpowiedzi samouczka (pole hints w levels.js) – obowiązuje ostatnia, której kolumnę kot minął.
+function drawHint(ctx, g) {
+  if (g.diarrhea > 0 || g.poofT > 0) return;
+  const col = g.cat.cx / TILE;
+  let h = null;
+  for (const q of LEVELS[g.levelIndex].hints || []) if (col >= q.c) h = q;
+  if (!h || !h.t) return;
+  const touch = document.body.classList.contains && document.body.classList.contains('touch');
+  let str = h.t;
+  if (str === '{umiejetnosc}') str = touch && g.cat.def.hintTouch || g.cat.def.hint;
+  if (touch) str = str.replace('← →  bieg     Spacja  skok', 'Strzałki  bieg     ▲  skok');
+  ctx.font = 'bold 13px "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
+  const w = ctx.measureText(str).width + 34;
+  panel(ctx, VIEW_W / 2 - w / 2, 64, w, 26, 'rgba(15,10,30,0.72)');
+  text(ctx, str, VIEW_W / 2, 77, 13, '#fff6d0', 'center', null);
+}
+
+// ---------------------------------------------------------------- WIELKA UCIECZKA
+
+function drawChaseCloud(ctx, t) {
+  const g = ctx.createLinearGradient(0, 0, 90, 0);
+  g.addColorStop(0, 'rgba(110,170,30,0.9)'); g.addColorStop(1, 'rgba(130,200,40,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 90, VIEW_H);
+  for (let i = 0; i < 16; i++) {
+    const y = (i * 25 + Math.sin(t * 1.7 + i) * 10), r = 24 + hash(i) * 16 + Math.sin(t * 3 + i * 2) * 3;
+    const x = -6 + Math.sin(t * 2.3 + i * 1.3) * 9;
+    ctx.fillStyle = i % 2 ? 'rgba(150,205,60,0.75)' : 'rgba(105,160,35,0.8)';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // złośliwe oczka chmury
+  for (const ey of [150, 172]) {
+    ctx.fillStyle = '#f6ffcf'; ctx.beginPath(); ctx.ellipse(17, ey + Math.sin(t * 2) * 5, 6, 8, 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#26380a'; ctx.beginPath(); ctx.arc(20, ey + Math.sin(t * 2) * 5, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  // smugi pędu
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5;
+  for (let i = 0; i < 9; i++) {
+    const x = VIEW_W - ((t * (420 + hash(i) * 300) + hash(i + 5) * 900) % (VIEW_W + 160)), y = 30 + hash(i + 30) * 250;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 60, y); ctx.stroke();
+  }
+}
+
+function drawEscapeHUD(ctx, g) {
+  const x0 = 120, w = 400, goal = g.goldLitter.x;
+  panel(ctx, x0 - 14, 8, w + 50, 32);
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'; roundRect(ctx, x0, 21, w, 6, 3);
+  const k = Math.max(0, Math.min(1, g.cat.cx / goal)), q = Math.max(0, Math.min(1, g.scroll / goal));
+  ctx.fillStyle = '#ffe36b'; roundRect(ctx, x0, 21, Math.max(6, w * k), 6, 3);
+  ctx.fillStyle = '#9fd23c'; roundRect(ctx, x0, 21, Math.max(6, w * q), 6, 3);
+  const img = Assets.get('cat_' + g.cat.def.id);
+  if (img) ctx.drawImage(img, 256, 0, 256, 256, x0 + w * k - 14, 7, 28, 28);
+  const lit = g.goldLitter.backImg;
+  if (lit) ctx.drawImage(lit, x0 + w + 3, 16, 30, 12);
+  text(ctx, `Punkty ${g.score}`, 14, 23, 11, '#fff', 'left');
+  text(ctx, clock(g.levelTime), 622, 23, 12, g.levelTime <= LEVELS[g.levelIndex].par ? '#c9f59a' : '#fff', 'right');
+}
+
+// ---------------------------------------------------------------- WSTĘP
+
+const INTRO = [
+  { land: 0, s: 'W krainie, gdzie szepczą drzewa, a grzybki chodzą na spacery, pojawiły się magiczne smaczki.' },
+  { land: 1, s: 'Każda rybka w kuli ma w sobie odrobinę czarów: kto ją zje, ten rośnie!' },
+  { land: 3, s: 'Niestety niektóre leżą tu już od bardzo, bardzo dawna… Kotku, lepiej wiedz, gdzie stoi kuweta.' },
+];
+
+function drawIntro(ctx, t, st, page, def) {
+  const p = INTRO[page];
+  drawBackground(ctx, p.land, 60 + st * 14, 0, t);
+  drawVignette(ctx, page === 2);
+  const cx = VIEW_W / 2, img = Assets.get(['treat', 'treat', 'rotten'][page]);
+  const list = page === 0 ? [[150, 120], [250, 80], [390, 95], [490, 130]] : [[430, 170]];
+  if (img) for (const [i, [x, y]] of list.entries()) {
+    const w = page === 0 ? 46 : 74, h = w * img.height / img.width;
+    glow(ctx, x, y, w, page === 2 ? '170,220,80' : '255,235,160', 0.45);
+    ctx.drawImage(img, x - w / 2, y - h / 2 + Math.sin(t * 2 + i) * 6, w, h);
+  }
+  const size = page === 1 ? 70 + Math.min(1, st / 2.5) * 70 : 110;
+  drawCat(ctx, def, page === 0 ? cx : 250, 252, size, 1, page === 2 ? 'sit' : 'stand', t, null);
+  ctx.fillStyle = 'rgba(10,8,24,0.8)'; ctx.fillRect(0, 262, VIEW_W, 98);
+  ctx.globalAlpha = Math.min(1, st * 2);
+  wrapped(ctx, p.s, cx, 288, 16, 540, '#fff6d0');
+  ctx.globalAlpha = 1;
+  text(ctx, 'Enter / Spacja – dalej   ·   Esc – pomiń', cx, 346, 11, '#cfc8ee');
+}
+
+// ---------------------------------------------------------------- MAPA KRAIN
+
+const MAP_R = 38;
+const mapPos = i => ({ x: 70 + i * 100, y: i % 2 ? 128 : 178 });
+function mapHit(tap) { return LEVELS.findIndex((_, i) => { const p = mapPos(i); return Math.hypot(tap.x - p.x, tap.y - p.y) < MAP_R + 6; }); }
+
+function drawMap(ctx, g) {
+  const t = g.t, cur = LEVELS[g.mapSel], open = Save.data.unlocked;
+  drawBackground(ctx, cur.land ?? g.mapSel, t * 8, 0, t);
+  dim(ctx, 0.62);
+  text(ctx, 'Mapa krain', VIEW_W / 2, 30, 26, '#ffe9a8');
+  text(ctx, `★ ${Save.totalStars()}/${Save.maxStars()}`, 20, 30, 15, '#ffe36b', 'left');
+  ctx.save(); ctx.translate(560, 30); drawGoldIcon(ctx, 24); ctx.restore();
+  text(ctx, `${Save.totalGold()}/${Save.maxGold()}`, 620, 30, 15, '#ffe36b', 'right');
+
+  for (let i = 0; i < LEVELS.length - 1; i++) {           // ścieżka z kropek
+    const a = mapPos(i), b = mapPos(i + 1);
+    for (let k = 1; k < 12; k++) {
+      const q = k / 12, e = q * q * (3 - 2 * q);
+      ctx.fillStyle = i < open ? '#ffe36b' : 'rgba(255,255,255,0.25)';
+      ctx.beginPath(); ctx.arc(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * e, 2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  LEVELS.forEach((L, i) => {
+    const { x, y } = mapPos(i), sel = i === g.mapSel, locked = i > open;
+    const r = MAP_R + (sel ? 3 + Math.sin(t * 4) * 1.5 : 0);
+    if (sel) glow(ctx, x, y, r * 1.7, RUNE_COLORS[L.land ?? i], 0.75);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = THEMES[L.land ?? i].sky[1]; ctx.fill(); ctx.clip();
+    const bg = Assets.get('bg' + ((L.land ?? i) + 1));
+    if (bg) { const h = r * 2, sw = bg.height; ctx.imageSmoothingEnabled = true; ctx.drawImage(bg, Math.min(bg.width - sw, bg.width * 0.08), 0, sw, sw, x - r, y - r, h, h); }
+    if (L.escape && !locked) {
+      const lit = tinted('litter', GOLD);
+      glow(ctx, x, y, r, '255,215,90', 0.8);
+      if (lit) ctx.drawImage(lit, x - 27, y - 8, 54, 20);
+    }
+    if (locked) { ctx.fillStyle = 'rgba(12,8,28,0.8)'; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+    ctx.restore();
+    ctx.lineWidth = sel ? 4 : 2.5;
+    ctx.strokeStyle = locked ? 'rgba(255,255,255,0.3)' : sel ? '#ffe36b' : `rgb(${RUNE_COLORS[L.land ?? i]})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+    if (locked) {                                          // kłódka
+      ctx.strokeStyle = '#cfc8ee'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - 4, 7, Math.PI, 0); ctx.stroke();
+      ctx.fillStyle = '#cfc8ee'; roundRect(ctx, x - 10, y - 4, 20, 15, 3);
+    } else {
+      const s = Save.data.stars[i] || 0;
+      for (let n = 0; n < 3; n++) star(ctx, x + (n - 1) * 19, y + r + 5 + (n === 1 ? 4 : 0), 8, !!(s & (1 << n)));
+    }
+  });
+  // kotek wędruje po ścieżce
+  const i0 = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(g.mapX))), i1 = Math.min(LEVELS.length - 1, i0 + 1);
+  const f = g.mapX - i0, a = mapPos(i0), b = mapPos(i1), moving = Math.abs(g.mapSel - g.mapX) > 0.04;
+  drawCat(ctx, CATS[g.catIndex], a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f - MAP_R + 5 - (moving ? Math.abs(Math.sin(t * 14)) * 7 : 0), 46,
+    g.mapSel < g.mapX - 0.04 ? -1 : 1, moving ? 'jump' : 'stand', t, null);
+
+  panel(ctx, 110, 246, 420, 78, 'rgba(15,10,30,0.72)');
+  text(ctx, cur.name, VIEW_W / 2, 264, 20, '#ffe9a8');
+  const best = Save.data.best[g.mapSel];
+  text(ctx, best ? `Najlepszy wynik: ${best}` : cur.subtitle, VIEW_W / 2, 286, 12, '#ece8ff', 'center', null);
+  if (cur.escape) text(ctx, `Gwiazdki: dobiegnij   ·   do ${clock(cur.par)}   ·   bez wpadek`, VIEW_W / 2, 308, 11, '#cfc8ee', 'center', null);
+  else {
+    text(ctx, `Gwiazdki: ukończ   ·   do ${clock(cur.par)}   ·   bez wpadek`, 252, 308, 11, '#cfc8ee', 'center', null);
+    for (let n = 0; n < GOLD_PER_LAND; n++) { ctx.save(); ctx.translate(424 + n * 32, 308); drawGoldIcon(ctx, 25, Save.hasGold(g.mapSel, n)); ctx.restore(); }
+  }
+  text(ctx, '← → – kraina   ·   Enter / Spacja – graj   ·   Esc – menu', VIEW_W / 2, 344, 12);
+}
+
+// ---------------------------------------------------------------- WYNIK KRAINY
+
+const RESULT_BTN = [{ x: 170, y: 282, w: 145, h: 32, s: 'Dalej' }, { x: 325, y: 282, w: 145, h: 32, s: 'Jeszcze raz' }];
+function resultHit(tap) { return RESULT_BTN.findIndex(b => tap.x >= b.x && tap.x <= b.x + b.w && tap.y >= b.y && tap.y <= b.y + b.h); }
+
+function drawResult(ctx, g) {
+  const r = g.result, L = LEVELS[g.levelIndex], st = g.stateT;
+  dim(ctx, 0.55);
+  panel(ctx, 140, 34, 360, 292, 'rgba(28,18,56,0.92)');
+  text(ctx, L.name, VIEW_W / 2, 58, 22, '#ffe9a8');
+  text(ctx, 'Kraina ukończona!', VIEW_W / 2, 82, 13, '#cfc8ee');
+  const what = ['ukończona', `do ${clock(L.par)}`, 'bez wpadek'];
+  for (let n = 0; n < 3; n++) {
+    const x = VIEW_W / 2 + (n - 1) * 92, on = !!(r.mask & (1 << n));
+    const k = Math.max(0, Math.min(1, (st - 0.5 - n * 0.4) / 0.3));
+    star(ctx, x, 128, 26, false);
+    if (on && k > 0) {
+      if (k < 1) glow(ctx, x, 128, 60, '255,220,90', 1 - k);
+      star(ctx, x, 128, 26 * (k < 0.6 ? k / 0.6 * 1.3 : 1.3 - (k - 0.6) / 0.4 * 0.3), true);
+    }
+    text(ctx, what[n], x, 165, 11, on ? '#ffe36b' : '#9a92b8');
+  }
+  text(ctx, `Czas ${clock(r.time)}   ·   Wpadki ${r.fails}`, VIEW_W / 2, 194, 14);
+  text(ctx, `Punkty ${Math.round(r.score * Math.min(1, st / 1.2))}`, VIEW_W / 2, 220, 20, '#fff');
+  if (r.old && r.score > r.old) text(ctx, 'Nowy najlepszy wynik!', 440, 220, 10, '#ff9fc4');
+  for (let n = 0; n < GOLD_PER_LAND; n++) { ctx.save(); ctx.translate(VIEW_W / 2 + (n - 1) * 38, 252); drawGoldIcon(ctx, 30, Save.hasGold(g.levelIndex, n)); ctx.restore(); }
+  RESULT_BTN.forEach((b, i) => {
+    const on = i === g.resultSel;
+    panel(ctx, b.x, b.y, b.w, b.h, on ? '#ffe36b' : 'rgba(255,255,255,0.12)');
+    text(ctx, b.s, b.x + b.w / 2, b.y + b.h / 2, 15, on ? '#3a2350' : '#f3f0ff', 'center', null);
+  });
+  text(ctx, '← → – wybór   ·   Enter / Spacja – zatwierdź', VIEW_W / 2, 344, 12);
+}
+
+// ---------------------------------------------------------------- ODZNAKI
+
+function drawBadges(ctx, t) {
+  drawBackground(ctx, 4, t * 8, 0, t);
+  dim(ctx, 0.6);
+  const got = ACHIEVEMENTS.filter(a => Save.data.ach[a.id]).length;
+  text(ctx, `Odznaki ${got}/${ACHIEVEMENTS.length}`, VIEW_W / 2, 30, 25, '#ffe9a8');
+  ACHIEVEMENTS.forEach((a, i) => {
+    const on = !!Save.data.ach[a.id], x = 20 + (i % 2) * 304, y = 54 + Math.floor(i / 2) * 45;
+    panel(ctx, x, y, 296, 40, on ? 'rgba(90,60,140,0.8)' : 'rgba(15,10,30,0.6)');
+    ctx.globalAlpha = on ? 1 : 0.3;
+    text(ctx, a.icon, x + 23, y + 21, 20, '#fff', 'center', null);
+    ctx.globalAlpha = 1;
+    text(ctx, a.name, x + 46, y + 13, 13, on ? '#ffe36b' : '#b9b2d0', 'left', null);
+    text(ctx, a.desc, x + 46, y + 29, 10, on ? '#f3f0ff' : '#a49dbd', 'left', null);
+  });
+  hintLine(ctx, t, 'Enter / Spacja / Esc – wróć', 343);
+}
+
+// ---------------------------------------------------------------- OPCJE
+
+const OPTIONS_TOP = 92;
+function optionLabels() {
+  const yes = v => (v ? 'tak' : 'nie');
+  return [`Dźwięk: ${yes(!Sfx.muted)}`, `Muzyka: ${yes(Music.on)}`, `Drgania ekranu: ${yes(Save.data.shake)}`,
+    `Pełny ekran: ${yes(document.fullscreenElement)}`, G.resetAsk ? 'Na pewno? Skasuj' : 'Wyczyść postęp', 'Wróć'];
+}
+function drawOptions(ctx, t, sel, back) {
+  if (back !== 'pause') drawBackground(ctx, 0, 60 + t * 10, 0, t);
+  dim(ctx, 0.6);
+  text(ctx, 'Opcje', VIEW_W / 2, 56, 32, '#ffe9a8');
+  drawMenuList(ctx, optionLabels(), sel, OPTIONS_TOP, t);
+  if (G.resetAsk) text(ctx, 'Znikną gwiazdki, złote rybki, odznaki i rekord.', VIEW_W / 2, 310, 12, '#ffb3c8');
+  text(ctx, '↑ ↓ – wybór   ·   Enter / Spacja – zmień   ·   Esc – wróć', VIEW_W / 2, 338, 12);
+}
+
+// ---------------------------------------------------------------- ZAKOŃCZENIE
+
+function drawEnd(ctx, g) {
+  const t = g.t, st = g.stateT, last = 4, def = CATS[g.catIndex];
+  drawBackground(ctx, last, t * 12, 0, t);
+  // fajerwerki
+  for (let i = 0; i < 5; i++) {
+    const cyc = t * 0.45 + i * 0.37, n = Math.floor(cyc), p = cyc - n;
+    const x = 70 + hash(n * 7 + i) * 500, y = 40 + hash(n * 3 + i * 5) * 130;
+    ctx.fillStyle = ['#ffd36b', '#ff8fb8', '#8fe3ff', '#b6f58a', '#d9a6ff'][(n + i) % 5];
+    for (let k = 0; k < 22; k++) {
+      const a = k / 22 * Math.PI * 2, r = (1 - Math.pow(1 - p, 3)) * (k % 2 ? 62 : 40);
+      ctx.globalAlpha = Math.max(0, 1 - p);
+      ctx.beginPath(); ctx.arc(x + Math.cos(a) * r, y + Math.sin(a) * r + p * p * 30, 2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  drawGroundStrip(ctx, last, 302);
+  // bohater w Złotej Kuwecie, przyjaciele skaczą z radości
+  const lit = new GoldLitter({ x: VIEW_W / 2 - 16, y: 270 });
+  const S = 88;
+  lit.draw(ctx, t, false, S);
+  drawCat(ctx, def, VIEW_W / 2, lit.catBottom(S), S, 1, 'litter', t, null);
+  lit.drawFront(ctx, S);
+  CATS.filter(c => c !== def).forEach((c, i) => {
+    const hop = Math.abs(Math.sin(t * 4 + i)) * 20;
+    drawCat(ctx, c, i ? 510 : 130, 303 - hop, 74, i ? -1 : 1, hop > 5 ? 'jump' : 'stand', t, null);
+  });
+  const k = Math.min(1, st * 2.5);
+  text(ctx, 'Wielka Ulga!', VIEW_W / 2, 42, 24 + 16 * k, '#ffe36b');
+  text(ctx, `${def.name} ma pełny brzuszek i święty spokój.`, VIEW_W / 2, 78, 15);
+  text(ctx, `Punkty ${Save.totalScore()}   ·   gwiazdki ${Save.totalStars()}/${Save.maxStars()}   ·   złote rybki ${Save.totalGold()}/${Save.maxGold()}`, VIEW_W / 2, 104, 14, '#ffe9a8');
+  if (g.newRecord) text(ctx, 'Nowy rekord!', VIEW_W / 2, 128, 15, '#ff9fc4');
+  text(ctx, Save.allGold() ? 'Komplet złotych rybek! Koty noszą teraz królewskie korony.' : 'Podobno kto znajdzie wszystkie złote rybki, zostanie królem kuwety…', VIEW_W / 2, g.newRecord ? 150 : 130, 12, '#d9c2ff');
+  hintLine(ctx, t, 'Enter / Spacja – menu', 344);
+}

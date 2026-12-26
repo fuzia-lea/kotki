@@ -56,3 +56,24 @@ body.touch:not(.playing) .pad { display: none; }
   z-index: 2;
 }
 body.touch:not(.playing) #tPause { display: none; }
+
+/* zryw ma tylko Szprotek */
+#tDash { display: none; }
+body.dash #tDash { display: block; }
+
+/* --- Winieta --- */
+#winieta {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, rgba(8, 4, 24, 0) 55%, rgba(8, 4, 24, 0.5) 100%);
+}
+body.winieta #winieta { opacity: 1; }
+body.winieta.sraczka #winieta {
+  background: radial-gradient(ellipse at center, rgba(90, 150, 20, 0) 50%, rgba(90, 150, 20, 0.55) 100%);
+  animation: burczy 0.9s ease-in-out infinite alternate;
+}
+@keyframes burczy { from { opacity: 0.6; } to { opacity: 1; } }
