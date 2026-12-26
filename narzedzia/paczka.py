@@ -44,7 +44,7 @@ Niczego nie trzeba instalować, internet nie jest potrzebny.
 STEROWANIE
 Strzałki lub A / D     bieg
 Spacja, W lub ↑        skok (dłużej = wyżej)
-Shift                  zryw (Szprotek)
+Shift                  zryw (Szprotek), usypia grzybki
 Skok w locie           drugi skok (Fuzia)
 Przytrzymany skok      szybowanie (Kłaczek)
 P lub Esc              pauza

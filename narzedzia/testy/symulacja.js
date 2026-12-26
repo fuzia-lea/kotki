@@ -80,6 +80,24 @@ const gli = jumpWith(2, () => {});
 assert(dash.dx > base.dx + 50, 'zryw'); assert(dbl.up > base.up * 1.4, 'podwójny skok'); assert(gli.time > base.time * 1.8, 'szybowanie');
 ok(`umiejętności: zryw +${Math.round(dash.dx - base.dx)} px, podwójny skok ${(dbl.up / 32).toFixed(1)} kafelka, szybowanie ${gli.time.toFixed(1)} s`);
 
+// Zryw usypia grzybki, ale nie duszki; zwykły bieg w grzybka to wpadka
+function runInto(kind, withDash) {
+  G.catIndex = 0; loadLevel(0); setState('play'); G.level.hazards.length = 0;
+  const e = G.enemies.find(q => ('variant' in q) === (kind === 'grzybek'));
+  G.enemies = [e]; G.treats.length = 0;
+  e.update = () => {};
+  G.cat.placeAt(5 * 32, 12 * 32); step(10);
+  e.x = G.cat.x + G.cat.w + 12; e.y = G.cat.bottom - e.h;
+  const s = G.score;
+  Input.held.right = true; if (withDash) Input.pressed.ability = true;
+  step(40); Input.held.right = false;
+  return { asleep: e.asleep, fails: G.fails, pts: G.score - s };
+}
+assert.deepEqual({ ...runInto('grzybek', true) }, { asleep: true, fails: 0, pts: 25 });
+assert.equal(runInto('grzybek', false).fails, 1);
+assert.equal(runInto('duszek', true).fails, 1);
+ok('zryw Szprotka usypia grzybki (+25), duszki i zwykły bieg to nadal wpadka');
+
 // 5) Elementy krain
 G.catIndex = 0; loadLevel(1); setState('play'); G.enemies.length = 0;
 const cr = G.level.platforms.find(p => 'shake' in p);

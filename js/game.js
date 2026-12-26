@@ -301,21 +301,26 @@ function startPlop() {
   floatText(c.cx, c.y - 14, 'Plum! Za późno…', '#e2c49a');
 }
 
-function stomp(e) {
-  const c = G.cat;
+// Uśpienie stworka: punkty, dźwięk, licznik odznak (wspólne dla skoku na głowę i zrywu).
+function lull(e) {
   if (e instanceof Wisp) e.sleep(); else e.asleep = true;
-  c.vy = -c.phys.jumpV * (Input.held.jump ? 0.85 : 0.55);   // trzymany skok = wyższe odbicie
-  c.launched = true;
-  c.airJump = true; c.airDash = true;
   G.freeze = 0.05;
   shake(2);
-  if (++G.airStomps >= 2) achieve('hopsa');
+  if (!G.cat.onGround && ++G.airStomps >= 2) achieve('hopsa');
   if (++Save.data.stomps >= 15) achieve('kolysanka');
   Save.flush();
   G.score += 25;
   Sfx.stomp();
   floatText(e.x + e.w / 2, e.y - 6, '+25 Dobranoc!', '#cfe8ff');
   burst(e.x + e.w / 2, e.y, '#ffffff', 8, 70);
+}
+
+function stomp(e) {
+  const c = G.cat;
+  c.vy = -c.phys.jumpV * (Input.held.jump ? 0.85 : 0.55);   // trzymany skok = wyższe odbicie
+  c.launched = true;
+  c.airJump = true; c.airDash = true;
+  lull(e);
 }
 
 function startGrow() {
@@ -493,6 +498,7 @@ function updatePlay(dt) {
   for (const e of G.enemies) {
     if (e.asleep || !overlap(c, e)) continue;
     if (c.vy > 0 && c.prevBottom <= e.y + 8) stomp(e);
+    else if (c.dashT > 0 && e instanceof Mushroom) lull(e);   // zryw Szprotka usypia grzybki (duszków nie)
     else if (c.invuln <= 0 && overlap(c.hurt, e)) { fail('Ups!'); return; }
   }
 

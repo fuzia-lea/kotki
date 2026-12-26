@@ -3,7 +3,7 @@
 
 const CATS = [
   { id: 'szprotek', name: 'Szprotek', body: '#9aa4b0', dark: '#646d79', belly: '#dfe4ea', eye: '#ffd23a', ear: '#e9a3b4', stripes: true,
-    ability: 'dash', trait: 'Zryw', hint: 'Zryw Szprotka: naciśnij Shift, w biegu albo w locie', hintTouch: 'Zryw Szprotka: przycisk z błyskawicą' },
+    ability: 'dash', trait: 'Zryw', hint: 'Zryw Szprotka: naciśnij Shift. Rozpędzony kotek usypia grzybki!', hintTouch: 'Zryw Szprotka: przycisk z błyskawicą. Usypia grzybki!' },
   { id: 'fuzia',    name: 'Fuzia',    body: '#2b2733', dark: '#16141b', belly: '#3b3644', eye: '#b65cff', ear: '#6b4a5c', stripes: false,
     ability: 'double', trait: 'Podwójny skok', hint: 'Fuzia potrafi odbić się od powietrza: skocz drugi raz w locie' },
   { id: 'klaczek',  name: 'Kłaczek',  body: '#f6f3ec', dark: '#d6cebf', belly: '#ffffff', eye: '#4dff6a', ear: '#f3b1c0', fluffy: true,
