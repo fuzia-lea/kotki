@@ -46,7 +46,7 @@ Wymagają `python -m pip install pillow numpy scipy`. Dokładne polecenia są w 
 
 ## Paczka konkursowa
 - `python narzedzia/paczka.py` → `wydanie/kotek.zip` (tylko pliki gry, tła jako WebP, `CZYTAJ.txt`). Uruchom po każdej zmianie. Użytkownik wysyła na konkurs plik lub link.
-- `kopia_przed_upgradem/` – kod sprzed rozbudowy z 2026-12-26.
+- Git: `main` = wersja sprzed rozbudowy, `upgrade` = rozbudowa z 2026-12-26.
 
 ## Testowanie
 - `node narzedzia/testy/osiagalnosc.js [1..6]` – przeszukuje krainy prawdziwą fizyką: czy da się zebrać wszystko (ok. 50 s, równolegle). Uruchom po każdej zmianie map lub fizyki. Wspólna atrapa przeglądarki: `narzedzia/testy/atrapa.js`.

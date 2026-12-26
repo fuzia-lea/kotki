@@ -3,5 +3,3 @@ __pycache__/
 *.log
 # paczka budowana przez narzedzia/paczka.py
 wydanie/
-# kopia kodu sprzed rozbudowy (ta wersja jest na branchu main)
-kopia_przed_upgradem/
