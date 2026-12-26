@@ -1,0 +1,94 @@
+// Efekty dźwiękowe generowane w kodzie (Web Audio) – bez plików audio.
+
+const Sfx = (() => {
+  let ctx = null;
+  let master = null;
+  let muted = false;
+  try { muted = localStorage.getItem('kotek_muted') === '1'; } catch (e) { /* brak dostępu */ }
+
+  function ensure() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : 0.35;
+      master.connect(ctx.destination);
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  function tone(freq, dur, type = 'sine', vol = 0.3, slideTo = null, delay = 0) {
+    const c = ensure();
+    if (!c || muted) return;
+    const t = c.currentTime + delay;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  let noiseBuf = null;
+  function noise(dur, vol, freq, delay = 0, filterType = 'bandpass') {
+    const c = ensure();
+    if (!c || muted) return;
+    if (!noiseBuf) {
+      noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const t = c.currentTime + delay;
+    const src = c.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = c.createBiquadFilter();
+    f.type = filterType;
+    f.frequency.value = freq;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(master);
+    src.start(t);
+    src.stop(t + dur + 0.05);
+  }
+
+  return {
+    unlock: ensure,
+    get muted() { return muted; },
+    toggleMute() {
+      muted = !muted;
+      try { localStorage.setItem('kotek_muted', muted ? '1' : '0'); } catch (e) { /* brak dostępu */ }
+      if (master) master.gain.value = muted ? 0 : 0.35;
+      return muted;
+    },
+
+    jump()  { tone(320, 0.14, 'square', 0.12, 640); },
+    treat() { tone(880, 0.08, 'sine', 0.3); tone(1320, 0.14, 'sine', 0.3, null, 0.07); },
+    crack() { noise(0.07, 0.25, 4500, 0, 'highpass'); tone(2600, 0.09, 'triangle', 0.12, 1800); tone(3400, 0.12, 'sine', 0.08, null, 0.03); },
+    chomp() { noise(0.05, 0.3, 1200, 0, 'lowpass'); noise(0.05, 0.25, 1000, 0.09, 'lowpass'); },
+    select(){ tone(660, 0.06, 'square', 0.1); },
+    stomp() { tone(180, 0.2, 'square', 0.18, 520); noise(0.1, 0.15, 2000); },
+    rune()  { tone(1568, 1.2, 'sine', 0.22); tone(2349, 1.0, 'sine', 0.1, null, 0.02); tone(3136, 0.8, 'sine', 0.05, null, 0.04); },
+    poof()  { noise(0.35, 0.3, 900, 0, 'lowpass'); tone(520, 0.3, 'triangle', 0.15, 140); },
+    rotten(){ tone(300, 0.25, 'sawtooth', 0.12, 120); tone(90, 0.6, 'sawtooth', 0.12, 55, 0.2); },
+    rumble(){ tone(70, 0.45, 'sawtooth', 0.12, 48); tone(95, 0.3, 'triangle', 0.18, 60, 0.15); },
+    litter(){
+      for (let i = 0; i < 4; i++) noise(0.12, 0.25, 3000, i * 0.18, 'highpass');
+      tone(700, 0.6, 'sine', 0.18, 330, 0.8);
+    },
+    plop()  { tone(260, 0.12, 'sine', 0.3, 90); tone(140, 0.25, 'sine', 0.25, 60, 0.1); noise(0.15, 0.12, 400, 0.08, 'lowpass'); },
+    grow()  { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.25, 'triangle', 0.2, null, i * 0.09)); },
+    win()   {
+      [523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'square', 0.1, null, i * 0.14));
+      tone(1047, 1.2, 'sine', 0.2, null, 1.0);
+    },
+  };
+})();

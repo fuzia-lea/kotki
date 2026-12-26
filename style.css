@@ -1,0 +1,58 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #0d0b16;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#game {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: #0d0b16;
+  display: block;
+}
+
+/* --- Sterowanie dotykowe --- */
+#touch { display: none; }
+body.touch #touch { display: block; }
+body.touch:not(.playing) .pad { display: none; }
+
+.pad {
+  position: fixed;
+  bottom: 16px;
+  display: flex;
+  gap: 14px;
+  z-index: 2;
+}
+.pad.left { left: 16px; }
+.pad.right { right: 16px; }
+
+#touch button {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.85);
+  font: bold 26px system-ui, sans-serif;
+  touch-action: none;
+  padding: 0;
+}
+#touch button.on { background: rgba(255, 230, 140, 0.35); }
+
+#tPause {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  width: 44px !important;
+  height: 44px !important;
+  font-size: 16px !important;
+  z-index: 2;
+}
+body.touch:not(.playing) #tPause { display: none; }

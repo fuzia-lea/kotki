@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Kotek zje smaczki, czy dostanie sraczki</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" width="640" height="360"></canvas>
+
+  <!-- Sterowanie dotykowe (pokazuje się automatycznie na telefonie/tablecie) -->
+  <div id="touch">
+    <div class="pad left">
+      <button id="tLeft" aria-label="W lewo">&#9664;</button>
+      <button id="tRight" aria-label="W prawo">&#9654;</button>
+    </div>
+    <div class="pad right">
+      <button id="tJump" aria-label="Skok">&#9650;</button>
+    </div>
+    <button id="tPause" aria-label="Pauza">II</button>
+  </div>
+
+  <script src="js/assets.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/oczy_kotow.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/screens.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

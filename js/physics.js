@@ -1,0 +1,102 @@
+// Kafelki, wczytywanie mapy i kolizje prostokątów (AABB).
+
+const TILE = 32;
+const DIARRHEA_TIME = 5; // ile sekund ma kot na dobiegnięcie do kuwety
+const VIEW_W = 640;
+const VIEW_H = 360;
+
+// Zamienia mapę ASCII z levels.js na obiekt poziomu.
+function parseLevel(def, index) {
+  const rows = def.map;
+  const h = rows.length;
+  const w = Math.max(...rows.map(r => r.length));
+  const level = {
+    index, def, w, h,
+    pxW: w * TILE, pxH: h * TILE,
+    solid: new Uint8Array(w * h),
+    hazards: [], spawn: null, objects: [],
+  };
+  for (let r = 0; r < h; r++) {
+    for (let c = 0; c < w; c++) {
+      const ch = rows[r][c] || '.';
+      const x = c * TILE;
+      const y = r * TILE;
+      switch (ch) {
+        case '#': level.solid[r * w + c] = 1; break;
+        case '^': level.hazards.push({ kind: 'thorns', c, r, x: x + 3, y: y + 16, w: TILE - 6, h: 16 }); break;
+        case '~': level.hazards.push({ kind: 'puddle', c, r, x: x + 2, y: y + 22, w: TILE - 4, h: 10 }); break;
+        case 'P': level.spawn = { x: x + TILE / 2, y: y + TILE }; break;
+        default:
+          if ('TXKRWM'.includes(ch)) level.objects.push({ ch, c, r, x, y });
+      }
+    }
+  }
+  // sąsiednie ciernie (kałuże) w jednym rzędzie tworzą jedno pnącze (bagno) – rysuje je pierwsze pole grupy
+  let prev = null;
+  for (const hz of level.hazards) {
+    if (prev && prev.kind === hz.kind && prev.r === hz.r && prev.c === hz.c - 1) { hz.head = prev.head; hz.head.runLen++; }
+    else { hz.head = hz; hz.runLen = 1; }
+    prev = hz;
+  }
+  if (!level.spawn) level.spawn = { x: TILE * 2, y: TILE * 2 };
+  return level;
+}
+
+function isSolid(level, tx, ty) {
+  if (tx < 0 || tx >= level.w) return true; // niewidzialne ściany po bokach
+  if (ty < 0 || ty >= level.h) return false;
+  return level.solid[ty * level.w + tx] === 1;
+}
+
+function overlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+// Przesuwa ciało o (vx, vy)*dt, osobno w osi X i Y, zatrzymując na ścianach.
+// Ustawia body.onGround oraz zwraca, czy uderzyło w ścianę w poziomie.
+function moveBody(level, b, dt) {
+  let hitWall = false;
+
+  // --- oś X ---
+  b.x += b.vx * dt;
+  {
+    const top = Math.floor(b.y / TILE);
+    const bot = Math.floor((b.y + b.h - 0.01) / TILE);
+    if (b.vx > 0) {
+      const tx = Math.floor((b.x + b.w - 0.01) / TILE);
+      for (let ty = top; ty <= bot; ty++) {
+        if (isSolid(level, tx, ty)) { b.x = tx * TILE - b.w; b.vx = 0; hitWall = true; break; }
+      }
+    } else if (b.vx < 0) {
+      const tx = Math.floor(b.x / TILE);
+      for (let ty = top; ty <= bot; ty++) {
+        if (isSolid(level, tx, ty)) { b.x = (tx + 1) * TILE; b.vx = 0; hitWall = true; break; }
+      }
+    }
+  }
+
+  // --- oś Y ---
+  b.y += b.vy * dt;
+  b.onGround = false;
+  {
+    const left = Math.floor(b.x / TILE);
+    const right = Math.floor((b.x + b.w - 0.01) / TILE);
+    if (b.vy > 0) {
+      const ty = Math.floor((b.y + b.h - 0.01) / TILE);
+      for (let tx = left; tx <= right; tx++) {
+        if (isSolid(level, tx, ty)) { b.y = ty * TILE - b.h; b.vy = 0; b.onGround = true; break; }
+      }
+    } else if (b.vy < 0) {
+      const ty = Math.floor(b.y / TILE);
+      for (let tx = left; tx <= right; tx++) {
+        if (isSolid(level, tx, ty)) { b.y = (ty + 1) * TILE; b.vy = 0; break; }
+      }
+    }
+  }
+  return hitWall;
+}
+
+// Czy pod danym punktem (x, y) jest grunt – używane przez grzybki, by nie spadały z krawędzi.
+function groundBelow(level, x, y) {
+  return isSolid(level, Math.floor(x / TILE), Math.floor((y + 2) / TILE));
+}

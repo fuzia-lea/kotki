@@ -1,0 +1,49 @@
+# Gra „Kotek zje smaczki, czy dostanie sraczki”
+
+Platformówka 2D w przeglądarce. Czysty JS + `<canvas>`, bez bibliotek i bez serwera – uruchamiana dwuklikiem `index.html` (działa z `file://`, więc **bez `fetch()` i modułów ES**; skrypty ładowane zwykłymi `<script>` w kolejności z `index.html`).
+
+Użytkownik pisze po polsku – odpowiadaj po polsku. Przy dłuższej pracy podawaj postęp w procentach. Zmiany fabuły/mechaniki najpierw omów, nie zgaduj.
+
+## Fabuła i zasady (ustalone z użytkownikiem)
+- Świat fantasy, tajemniczy ale pozytywny, humor przez motyw sraczki.
+- 3 koty do wyboru: **Szprotek** (szary, żółte świecące oczy), **Fuzia** (czarna, fioletowe świecące oczy), **Kłaczek** (rudo-kremowy – grafika użytkownika, zielone świecące oczy).
+- 5 krain: 1 Zaczarowany Las, 2 Kryształowe Jaskinie, 3 Ruiny Zamku, 4 Zamek w Chmurach, 5 Kraina Zachodzącego Słońca (finał, najtrudniejsza, 16 smaczków). Cel poziomu: zebrać wymaganą liczbę smaczków → kot rośnie (0,75 → 1 → 1,25 → 1,5 → 1,75 kafelka; pod platformami w krainie 5 min. 3 wolne rzędy) i przechodzi dalej.
+- Smaczek = rybka w magicznej kuli: kula pęka, rybka wskakuje kotkowi do pyszczka.
+- Zepsuty smaczek → sraczka → **5 s** (`DIARRHEA_TIME` w `js/physics.js`) na dobiegnięcie do kuwety. Zdąży: +50. Nie zdąży: „plum”, zostaje kupka, cofnięcie do kamienia runicznego. Każdy zepsuty smaczek ma kuwetę w pobliżu.
+- **Brak serduszek** – każda wpadka (ciernie, kałuża, przepaść, stworek z boku, spóźnienie do kuwety) cofa kota do ostatniego zapalonego kamienia runicznego (−20 pkt). Skok na głowę usypia stworki (+25).
+- Runy zapalają się w kolorze krainy: Las złoty, Jaskinie turkusowy, Ruiny pomarańczowy, Chmury różowy, Zachód błękitny (kształt runy jak w Ruinach) (`RUNE_COLORS` w `js/entities.js`).
+- Menu sterowane ↑↓ + Enter/Spacja (Graj / Jak grać / Dźwięk); pauza P/Esc z opcjami; w grze ↑/W/Spacja = skok, ←→/AD = ruch, M = dźwięk.
+
+## Pliki
+- `js/assets.js` – lista ładowanych PNG (brak pliku → rysunek zastępczy). Nowe grafiki trzeba dopisać do `FILES`.
+- `js/audio.js` – dźwięki Web Audio. `js/input.js` – klawiatura/dotyk (jeden klawisz może dawać kilka akcji).
+- `js/levels.js` – mapy ASCII (`#` ziemia, `T` smaczek, `X` zepsuty, `K` kuweta, `R` runa, `W` ognik, `M` grzybek, `^` ciernie, `~` kałuża, `P` start) + `required`, `par`, `grzybki` (numery grafik grzybków od lewej). Generowane przez `narzedzia/generuj_mapy.js`.
+- `js/physics.js` – kafelki 32 px, widok 640×360, kolizje AABB.
+- `js/entities.js` – Cat (fizyka + proceduralna animacja: galop 2–3,6 kroku/s, wybicie, lądowanie, płynne zawracanie, oddech, siadanie po 4 s), Treat, Poop, Litter, Rune, Mushroom (warianty 1–10), Wisp, przeszkody. `drawEyeGlow` rysuje świecenie oczu z `js/oczy_kotow.js`.
+- `js/screens.js` – tła, kafelki (`tileN.png`/`tileN_top.png` jako paski 8 kafelków; w THEMES: `fillShift`, `topShift` – podniesienie wierzchu, `fluff` – obłoczki rysowane przed postaciami przez `drawTilesFront` (dryfują), `fillUnder` – wnętrze także pod postrzępionym wierzchem, poza platformami; `roundEnds` – boki ziemi i platform przycięte do puszystych łuków (`puffEdgeClip`/`withRoundEnds`); chmury: −12 / 18 px), menu, HUD.
+- `js/game.js` – stany (menu/help/select/card/play/pause/grow/end), logika, kamera, kurz spod łap.
+
+## Grafiki (assets/, oryginały w assets/oryginaly/) i narzędzia (narzedzia/)
+Wymagają `python -m pip install pillow numpy scipy`. Dokładne polecenia są w `assets/README.txt`.
+- `popraw_kota.py` – usuwa narysowaną szachownicę, tnie 5 póz (stoi, bieg, skok, sraczka/siedzi, kuweta) na klatki 256×256; `--osobno` wycina np. kupkę.
+- `kolor_kota.py` – z bazy `assets/oryginaly/cat_klaczek_baza.png` (Kłaczek z NIEBIESKIMI oczami – skrypt rozpoznaje oczy po niebieskim) robi wszystkie 3 koty (`--futro szary|czarny|bez --oczy RRGGBB --kot id`) i zapisuje `js/oczy_kotow.js`.
+- `runy.py` – arkusz 8 run → `rune1..4_off/on.png` w kolorach krain.
+- `grzybki.py` – arkusz 10 grzybów → `mushroom1..10.png`.
+- `smaczki.py` – arkusz rybek w kulach → `treat.png`, `treat_fish.png`, `rotten.png`, `rotten_fish.png`, `shard1..5.png` (wspólna skala; w grze kula = `TREAT_PX` 28 px). Zebranie: `crackTreat` w game.js – kula pęka (odłamki, dźwięk `Sfx.crack`), rybka leci łukiem do pyszczka (`G.pieces`), „chrup” `Sfx.chomp`.
+- `kuweta.py` – pusta kuweta z 5. klatki `cat_klaczek_baza.png` → `litter.png` + `litter_front.png` (zasłonięty środek odtworzony). `kolor_kota.py` usuwa kuwetę z klatki 5 kotów (`kuweta_maska.py`, wspólne wymiary; `--z-kuweta` wyłącza). W grze: tył kuwety → kot (`Litter.catBottom`, `LITTER_IN_FRAME`) → `drawFront`. Kuweta rośnie z kotem: szer. 44 + (S−24)·0,75 px.
+- `duszki.py` – arkusz 5 duszków → `wisp.png` (pasek klatek 160×160). Wisp: lot tam i z powrotem (klatki 0/1, wygładzony start/hamowanie, pochylenie), na końcach trasy postój i straszenie (2/4), uśpiony (3, przygaszony, Zzz); `WISP_FRAMES`, `WISP_SIZE` 40, `WISP_SPEED` w entities.js.
+- `bagno.py` – bagno → `puddle.png`; grupa `~` = jedno bagno (`drawSwamp`: opary falują paskami powyżej `SWAMP_POOL_TOP`, pęcherzyki). Grupowanie sąsiednich pól (`hz.head`/`runLen`) działa dla cierni i kałuż.
+- `ciernie.py` – pnącze z kolcami → `thorns.png`; sąsiednie `^` rysowane jako jedno pnącze (`hz.head`/`runLen` z `parseLevel`, `vineSprite` w entities.js).
+- `ziemia_sylwetka.py` – rysuje ziemię-sylwetkę (ciemna masa, świecący brzeg, źdźbła, świecące roślinki, sople pod platformami) → `tileN_top.png`, `tileN.png`; użyta w krainie 5.
+- `tlo_krainy.py` – ilustracja krainy → `bgN.png`, `tileN_top.png`, `tileN.png` (opcje `--kafelek`, `--lustro`, `--wytnij`, `--przejscie`, `--chmury`, `--usun-w-odbiciu`, `--stonuj NAS JASN`, `--wnetrze RRGGBB FAKTURA`). Jaskinie i Chmury: tło przygaszone `--stonuj 0.65 0.8`; Chmury: wnętrze ziemi `--wnetrze b2ace8 0.8`. Kraina 5: tło z lustrem, słońce usunięte z kopii (`--usun-poziomo` – przejście między kolorami po bokach), kafelki z `ziemia_sylwetka.py`.. Ruiny: wycięty łuk i filar. Chmury: wieloryb tylko raz (usunięty z lustrzanej kopii).
+
+## Testowanie
+- `node narzedzia/testy/symulacja.js` – gra w Node z atrapą przeglądarki: render, bot przechodzi krainy, sraczka/kuweta/kupka, przejście całej gry, rekord.
+- `node narzedzia/testy/menu.js` – nawigacja klawiszami po menu i pauzie.
+- Zrzuty: Chrome headless `--screenshot --window-size=1280,720 --virtual-time-budget=1500` na `index.html#...`.
+- Skróty w adresie (potem F5): `#poziom=1..5`, `&kot=1..3`, `&kol=N` (kot nad kolumną N), `&zapal`, `&pauza`, `&uspij`, `#sraczka`, `#kupka`, `#koniec`, `#wybor`, `#pomoc`.
+
+## Otwarte / do rozważenia
+- W tle chmur po wymazanym wielorybie niebo jest gładsze, z delikatnym pasem – użytkownik jeszcze nie ocenił.
+- Bot często ginie na potrójnych cierniach w krainie 3 – sprawdzić z użytkownikiem trudność.
+- Tło ruin jest węższe (zamek ~2× na ekran) – użytkownik zaakceptował.
