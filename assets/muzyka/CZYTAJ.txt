@@ -1,7 +1,8 @@
 WŁASNA MUZYKA
 Wrzuć tu pliki MP3 (albo OGG) o tych nazwach. Czego nie ma, to gra zagra melodią z kodu.
 
-  las.mp3        Zaczarowany Las, menu i mapa
+  menu.mp3       menu i mapa krain
+  las.mp3        Zaczarowany Las
   jaskinie.mp3   Kryształowe Jaskinie
   ruiny.mp3      Ruiny Zamku
   chmury.mp3     Zamek w Chmurach

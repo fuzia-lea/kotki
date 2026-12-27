@@ -57,7 +57,7 @@ function setState(s) {
   const inLevel = ['card', 'play', 'grow', 'result', 'pause'].includes(s);
   if (s === 'end') Music.play('final');
   else if (inLevel) Music.play(LEVELS[G.levelIndex].muzyka);
-  else if (s !== 'options') Music.play('las');
+  else if (s !== 'options') Music.play('menu');
   Music.setFrozen(inLevel && timeStopped());
   Music.duck(s === 'pause' || s === 'options' || s === 'card');
 }
@@ -970,4 +970,5 @@ function frame(now) {
   }
 })();
 
+if (!Music.current) Music.play('menu');      // zabrzmi po pierwszym klawiszu lub dotknięciu (wymóg przeglądarek)
 requestAnimationFrame(frame);

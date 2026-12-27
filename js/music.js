@@ -9,6 +9,8 @@ const Music = (() => {
     dorian: [0, 2, 3, 5, 7, 9, 10], lydian: [0, 2, 4, 6, 7, 9, 11],
   };
   const TRACKS = {
+    menu: { bpm: 84, root: 55, scale: 'major', chords: [0, 2, 3, 0, 1, 4, 0, 4], lead: 'sine', arp: 'triangle',
+      mel: '4 - . 2 - . 4 - 6 - . 4 - . 2 - 5 - . 7 - . 5 - 4 - - - . . . . 3 - . 5 - . 8 - 6 - . 4 - . 1 - 2 - . 4 - . 7 - 6 - - - 4 - . .' },
     las: { bpm: 98, root: 55, scale: 'major', chords: [0, 5, 3, 4, 0, 5, 1, 4], lead: 'triangle', arp: 'sine',
       mel: '4 - 2 . 4 5 7 - 5 - 4 . 2 - . . 3 - 5 . 7 8 7 5 4 - 1 - 1 . . . 4 - 2 . 4 5 7 - 9 - 8 7 5 - . . 3 4 5 3 1 - 3 - 4 - - - . . . .' },
     jaskinie: { bpm: 78, root: 57, scale: 'minor', chords: [0, 5, 2, 6, 0, 3, 5, 4], lead: 'sine', arp: 'triangle',

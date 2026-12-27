@@ -21,7 +21,7 @@ Użytkownik pisze po polsku – odpowiadaj po polsku. Przy dłuższej pracy poda
 ## Pliki
 - `js/assets.js` – lista ładowanych PNG (brak pliku → rysunek zastępczy). Nowe grafiki trzeba dopisać do `FILES`.
 - `js/audio.js` – dźwięki Web Audio. `js/input.js` – klawiatura/dotyk (jeden klawisz może dawać kilka akcji).
-- `js/save.js` – `store`, `Save` (postęp w localStorage `kotek_postep`), `ACHIEVEMENTS`. `js/music.js` – muzyka w kodzie (`TRACKS`: skala, akordy, melodia 64 ósemki; `setUrgent` przy sraczce). Plik `assets/muzyka/<las|jaskinie|ruiny|chmury|zachod|ucieczka|final>.mp3` (lub `.ogg`) zastępuje melodię z kodu (element `Audio`, działa z `file://`); autorzy i licencje w `assets/muzyka/autorzy.txt`, `paczka.py` dopisuje ich do `CZYTAJ.txt`.
+- `js/save.js` – `store`, `Save` (postęp w localStorage `kotek_postep`), `ACHIEVEMENTS`. `js/music.js` – muzyka w kodzie (`TRACKS`: skala, akordy, melodia 64 ósemki; `setUrgent` przy sraczce). Plik `assets/muzyka/<menu|las|jaskinie|ruiny|chmury|zachod|ucieczka|final>.mp3` (lub `.ogg`) zastępuje melodię z kodu (element `Audio`, działa z `file://`); autorzy i licencje w `assets/muzyka/autorzy.txt`, `paczka.py` dopisuje ich do `CZYTAJ.txt`.
 - `js/world.js` – Spring, Mover, Crumble, Wind, GoldFish, GoldLitter, `tinted` (przebarwianie PNG), korona. `js/ui.js` – wczytywanie, wstęp, mapa, wynik, odznaki, opcje, zakończenie, podpowiedzi, HUD ucieczki.
 - **`js/levels.js` jest w całości generowany** przez `node narzedzia/generuj_mapy.js` (mapy, opisy, podpowiedzi, `par`) – nie edytuj ręcznie.
 - `js/levels.js` – mapy ASCII (`#` ziemia, `T` smaczek, `X` zepsuty, `K` kuweta, `R` runa, `W` ognik, `M` grzybek, `^` ciernie, `~` kałuża, `P` start) + `required`, `par`, `grzybki` (numery grafik grzybków od lewej). Generowane przez `narzedzia/generuj_mapy.js`.
@@ -45,7 +45,7 @@ Wymagają `python -m pip install pillow numpy scipy`. Dokładne polecenia są w 
 - `ziemia_sylwetka.py` – rysuje ziemię-sylwetkę (ciemna masa, świecący brzeg, źdźbła, świecące roślinki, sople pod platformami) → `tileN_top.png`, `tileN.png`; użyta w krainie 5.
 - `tlo_krainy.py` – ilustracja krainy → `bgN.png`, `tileN_top.png`, `tileN.png` (opcje `--kafelek`, `--lustro`, `--wytnij`, `--przejscie`, `--chmury`, `--usun-w-odbiciu`, `--stonuj NAS JASN`, `--wnetrze RRGGBB FAKTURA`). Jaskinie i Chmury: tło przygaszone `--stonuj 0.65 0.8`; Chmury: wnętrze ziemi `--wnetrze b2ace8 0.8`. Kraina 5: tło z lustrem, słońce usunięte z kopii (`--usun-poziomo` – przejście między kolorami po bokach), kafelki z `ziemia_sylwetka.py`.. Ruiny: wycięty łuk i filar. Chmury: wieloryb tylko raz (usunięty z lustrzanej kopii).
 
-- `komponuj.py` – oryginalna muzyka (inspirowana klimatem „Archmage” Fox Sailor – celtyckie epic fantasy; samego albumu nie wolno użyć): melodie, akordy i orkiestracja w `SONGS` → MIDI → FluidSynth + MuseScore_General.sf3 (MIT) → `assets/muzyka/*.mp3`. Ścieżki do syntezatora i brzmień w opisie skryptu; są poza repo.
+- `komponuj.py` – oryginalna muzyka (inspirowana klimatem „Archmage” Fox Sailor – celtyckie epic fantasy; samego albumu nie wolno użyć): melodie, akordy i orkiestracja w `SONGS` → MIDI → FluidSynth + MuseScore_General.sf3 (MIT) → `propozycje_muzyki/*.mp3` (najpierw do odsłuchu dla użytkownika, po akceptacji kopiowane do `assets/muzyka/`; obecne 8 utworów zaakceptowane 2026-12-27; każda kraina inna, menu w zupełnie innym nastroju). Ścieżki do syntezatora i brzmień w opisie skryptu; są poza repo.
 
 ## Paczka konkursowa
 - `python narzedzia/paczka.py` → `wydanie/kotek.zip` (tylko pliki gry, tła jako WebP, `CZYTAJ.txt`). Uruchom po każdej zmianie. Użytkownik wysyła na konkurs plik lub link.
@@ -62,5 +62,5 @@ Wymagają `python -m pip install pillow numpy scipy`. Dokładne polecenia są w 
 ## Otwarte / do rozważenia
 - W tle chmur po wymazanym wielorybie niebo jest gładsze, z delikatnym pasem – użytkownik jeszcze nie ocenił.
 - Potrójne ciernie w krainie 3: złagodzone mniejszym prostokątem kolizji (`Cat.hurt`) – użytkownik jeszcze nie ocenił.
-- Teksty wstępu (`INTRO` w ui.js), czasy `par` i brzmienie muzyki – użytkownik jeszcze nie ocenił.
+- Teksty wstępu (`INTRO` w ui.js), czasy `par` – użytkownik jeszcze nie ocenił.
 - Tło ruin jest węższe (zamek ~2× na ekran) – użytkownik zaakceptował.

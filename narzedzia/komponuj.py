@@ -1,4 +1,4 @@
-"""Oryginalna muzyka gry (celtyckie fantasy, orkiestra, chór, bębny) → assets/muzyka/*.mp3
+"""Oryginalna muzyka gry (celtyckie fantasy, orkiestra, chór, bębny) → propozycje_muzyki/*.mp3 (do odsłuchu; do gry kopiuje się je do assets/muzyka/)
 
 Użycie:  python narzedzia/komponuj.py --synth fluidsynth.exe --sf MuseScore_General.sf3 [--tylko las,final]
 Wymaga:  python -m pip install numpy scipy lameenc
@@ -6,7 +6,7 @@ Wymaga:  python -m pip install numpy scipy lameenc
          MuseScore_General.sf3 (ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/, licencja MIT)
 
 Zapis melodii: stopień skali na ósemkę (0 = pryma, 7 = oktawa wyżej), '-' przytrzymanie, '.' pauza, 8 taktów w wierszu.
-Sekcja utworu: (melodia 'A' / 'B', lista warstw). Warstwy są opisane w funkcji layer().
+Sekcja utworu: (melodia 'A' / 'B', lista warstw[, transpozycja w półtonach]). Warstwy są opisane w funkcji layer().
 """
 import argparse, os, random, struct, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -15,54 +15,71 @@ import numpy as np
 from scipy.io import wavfile
 from scipy.signal import fftconvolve, butter, sosfilt
 
-OUT = Path(__file__).resolve().parent.parent / 'assets' / 'muzyka'
+OUT = Path(__file__).resolve().parent.parent / 'propozycje_muzyki'
 SCALES = dict(minor=[0, 2, 3, 5, 7, 8, 10], dorian=[0, 2, 3, 5, 7, 9, 10], lydian=[0, 2, 4, 6, 7, 9, 11], major=[0, 2, 4, 5, 7, 9, 11])
 # numery instrumentów General MIDI; (program, głośność, panorama)
 INS = dict(skrzypce=(40, 96, 50), smyczki=(48, 88, 44), pad=(49, 68, 74), staccato=(48, 92, 40), wiolonczela=(42, 104, 82), kontrabas=(43, 104, 80),
-           harfa=(46, 100, 30), dzwonki=(9, 62, 90), celesta=(8, 84, 88), chor=(52, 84, 64), chorO=(53, 96, 64), trabki=(56, 74, 78), puzony=(57, 84, 86),
+           harfa=(46, 100, 30), dzwonki=(9, 62, 90), celesta=(8, 84, 88), chor=(52, 84, 64), chorO=(53, 96, 64), trabki=(56, 86, 78), puzony=(57, 84, 86),
            rogi=(60, 92, 36), tuba=(58, 88, 76), flet=(73, 106, 56), fletnia=(75, 112, 62), whistle=(78, 88, 60), fiddle=(110, 122, 52),
-           lutnia=(24, 88, 34), dulcimer=(15, 80, 96), fagot=(70, 100, 72), kotly=(47, 112, 64), taiko=(116, 122, 64), gitara=(30, 38, 28), dzwony=(14, 74, 64))
+           altowki=(41, 88, 40), lutnia=(24, 92, 34), dulcimer=(15, 80, 96), fagot=(70, 100, 72), kotly=(47, 112, 64), taiko=(116, 122, 64), gitara=(30, 38, 28), dzwony=(14, 74, 64),
+           pozytywka=(10, 100, 72), klarnet=(71, 100, 54), akordeon=(21, 88, 84), pizz=(45, 90, 40), krysztal=(98, 70, 28), synteza=(81, 50, 98), basSyn=(38, 92, 64),
+           cieply=(89, 78, 64), glos=(54, 116, 60), dudy=(109, 60, 48), gliss=(46, 84, 90))
 
 # n = ósemek w takcie (6 → 6/8, 8 → 4/4), tempo = ósemek na minutę
 SONGS = {
-    'las': dict(n=6, tempo=290, key=62, scale='dorian',
-        A=([0, 6, 3, 0, 2, 6, 4, 0], '7 - 4 7 8 9 | 8 - 6 8 9 10 | 10 - 7 5 - 7 | 9 - 8 7 - . | 9 - 11 13 - 11 | 10 - 8 6 - 8 | 11 - 8 6 7 8 | 7 - - - . .'),
-        B=([2, 6, 0, 4, 2, 6, 3, 0], '13 - 12 11 - 9 | 13 - - 10 11 12 | 11 - 9 7 - 9 | 8 - 11 - . . | 13 - 12 11 9 11 | 10 - 8 13 - 12 | 12 - 10 7 8 10 | 7 - - - . .'),
-        form=[('A', 'harfa fletnia:mel pad:cicho'), ('A', 'harfa whistle:mel lutnia:arp kontrabas:bas bodhran'), ('B', 'harfa fiddle:mel pad chorO bodhran kontrabas:bas dzwonki:blask'),
-              ('A', 'smyczki:mel fiddle:mel rogi:kontra chor pad kontrabas:bas taiko2 lutnia:arp'), ('B', 'smyczki:mel whistle:mel+ rogi:kontra chor pad staccato:ost kontrabas:bas taiko3 kotly'),
-              ('B', 'harfa skrzypce:mel chorO pad:cicho kontrabas:bas'), ('A', 'harfa fletnia:mel fiddle:mel pad lutnia:arp kontrabas:bas bodhran')]),
-    'jaskinie': dict(n=8, tempo=168, key=57, scale='minor', harm=True,
-        A=([0, 5, 3, 4, 0, 2, 5, 4], '4 - - - 7 - 9 - | 9 - - 7 5 - - - | 7 - - - 10 - 9 7 | 8 - - - - - . . | 9 - - - 11 - 9 7 | 9 - - 11 13 - 11 - | 12 - - 11 9 - 7 - | 8 - - - - - . .'),
-        B=([5, 6, 0, 0, 5, 6, 2, 4], '14 - 12 - 9 - 12 - | 13 - - - 10 - 8 - | 11 - - 9 7 - 9 - | 11 - - - - - . . | 12 - 14 - 16 - 14 12 | 13 - - - 15 - 13 - | 13 - 11 - 9 - 11 - | 11 - - - - - . .'),
-        form=[('A', 'celesta:arp chorO:cicho wiolonczela:mel-'), ('B', 'celesta:arp harfa fletnia:mel pad chorO kontrabas:bas dzwonki:blask'),
-              ('A', 'celesta:arp smyczki:mel wiolonczela:mel- chor pad kontrabas:bas taiko1 staccato:ost'), ('B', 'harfa celesta:arp smyczki:mel rogi:kontra chor pad kontrabas:bas taiko2 kotly')]),
-    'ruiny': dict(n=8, tempo=192, key=64, scale='minor', harm=True,
-        A=([0, 0, 5, 6, 0, 3, 5, 4], '0 - - 4 4 - 2 3 | 4 - - 7 6 4 2 - | 5 - - 7 9 - 7 5 | 6 - - 8 8 - . 6 | 7 - - 9 8 7 4 - | 10 - - 9 7 - 5 - | 9 - 7 - 5 - 7 - | 8 - - - - - . .'),
-        B=([5, 6, 0, 2, 5, 6, 4, 4], '9 - - 7 9 - 12 - | 10 - - 8 10 - 13 - | 11 - - 9 11 - 14 - | 13 - 11 - 9 - - - | 12 - - 11 9 - 7 - | 10 - - 11 13 - 10 - | 11 - - - 8 - 11 - | 11 - - - - - . .'),
-        form=[('A', 'staccato:ost kontrabas:bas rogi:mel- taiko1'), ('B', 'staccato:ost wiolonczela:mel- fiddle:mel pad kontrabas:bas taiko1 chorO'),
-              ('A', 'staccato:ost rogi:mel- smyczki:mel puzony:akcent chor kontrabas:bas taiko2 werbel'), ('B', 'staccato:ost smyczki:mel trabki:mel- rogi:kontra puzony:akcent chor pad kontrabas:bas taiko3 werbel kotly')]),
-    'chmury': dict(n=6, tempo=230, key=65, scale='lydian',
-        A=([0, 1, 0, 4, 5, 1, 4, 0], '4 - - 7 - 8 | 10 - - 8 - - | 9 - 8 7 - 4 | 8 - - - - . | 9 - 10 12 - 9 | 10 - - 12 - 10 | 11 - 10 8 - 6 | 7 - - - - .'),
-        B=([5, 4, 0, 1, 5, 4, 1, 0], '12 - - 14 - 12 | 11 - - 13 - 11 | 11 - 9 7 - 9 | 10 - - - - . | 12 - 14 16 - 14 | 15 - 13 11 - - | 12 - 10 8 - 10 | 11 - - - - .'),
-        form=[('A', 'harfa flet:mel pad:cicho dzwonki:blask'), ('A', 'harfa skrzypce:mel chorO pad kontrabas:bas'), ('B', 'harfa smyczki:mel rogi:kontra chor pad kontrabas:bas taiko1 dzwonki:blask'),
-              ('A', 'harfa fletnia:mel chorO:cicho pad:cicho'), ('B', 'harfa smyczki:mel flet:mel+ rogi:kontra chor pad staccato:ost kontrabas:bas taiko2 kotly'), ('A', 'harfa smyczki:mel trabki:mel- rogi:kontra chor pad kontrabas:bas taiko2 kotly')]),
-    'zachod': dict(n=8, tempo=276, key=59, scale='minor', harm=True,
-        A=([0, 5, 2, 6, 0, 5, 3, 4], '7 - - 8 9 - 7 - | 9 - - 8 7 - 5 - | 9 - - 11 13 - 11 - | 10 - - 9 8 - - - | 11 - - 9 7 - 9 - | 12 - - 11 9 - 12 - | 10 - 12 - 14 - 12 - | 11 - - - - - . .'),
-        B=([5, 6, 0, 0, 3, 0, 4, 4], '14 - - 12 14 - 16 - | 15 - - 13 15 - 17 - | 16 - - 14 11 - 14 - | 16 - - - - - . . | 17 - - 16 14 - 12 - | 14 - - 11 9 - 11 - | 13 - 11 - 8 - 11 - | 11 - - - - - . .'),
-        form=[('A', 'staccato:ost fiddle:mel kontrabas:bas taiko1 chorO:cicho'), ('A', 'staccato:ost smyczki:mel rogi:kontra pad kontrabas:bas taiko2'), ('B', 'staccato:ost smyczki:mel chor rogi:kontra puzony:akcent kontrabas:bas taiko3 kotly werbel'),
-              ('A', 'harfa skrzypce:mel chorO pad:cicho wiolonczela:mel-'), ('A', 'staccato:ost trabki:mel- smyczki:mel chor puzony:akcent kontrabas:bas taiko2 werbel'),
-              ('B', 'staccato:ost smyczki:mel fiddle:mel trabki:mel- chor pad rogi:kontra puzony:akcent kontrabas:bas taiko3 werbel kotly dzwony:blask')]),
-    'ucieczka': dict(n=8, tempo=336, key=55, scale='minor', harm=True,
-        A=([0, 0, 6, 6, 5, 5, 4, 4], '7 4 7 8 9 8 7 4 | 7 8 9 11 9 8 7 - | 6 3 6 8 10 8 6 3 | 8 10 13 10 8 - 6 - | 5 7 9 7 12 9 7 5 | 9 12 14 12 9 7 5 - | 8 4 8 11 13 11 8 6 | 11 8 6 8 4 - . .'),
-        B=([3, 0, 3, 0, 5, 6, 4, 4], '10 - 12 - 14 - 12 10 | 11 - 9 7 9 - 11 - | 10 - 12 - 14 - 17 - | 16 - 14 11 9 - - - | 12 - 14 - 16 14 12 9 | 13 - 15 - 17 15 13 10 | 15 13 11 8 11 13 15 18 | 18 - 15 - 11 - . .'),
-        form=[('A', 'fagot:mel- tuba:umpa lutnia:umpa bodhran'), ('A', 'fiddle:mel fagot:mel- tuba:umpa staccato:ost taiko2'), ('B', 'smyczki:mel fiddle:mel gitara:ost chor kontrabas:bas taiko3 rogi:kontra'),
-              ('A', 'whistle:mel fagot:mel- lutnia:umpa tuba:umpa bodhran staccato:ost'), ('A', 'fiddle:mel trabki:mel- gitara:ost puzony:akcent chor kontrabas:bas taiko3 werbel'),
-              ('B', 'smyczki:mel fiddle:mel whistle:mel+ gitara:ost chor puzony:akcent rogi:kontra kontrabas:bas taiko3 werbel kotly')]),
-    'final': dict(n=8, tempo=240, key=62, scale='major',
-        A=([0, 4, 5, 3, 0, 3, 4, 0], '4 - - 5 7 - 9 - | 8 - - 7 6 - 4 - | 9 - - 7 5 - 7 - | 10 - - 9 7 - 5 - | 9 - - 10 11 - 9 - | 12 - - 10 7 - 10 - | 11 - 8 - 6 - 8 - | 7 - - - - - . .'),
-        B=([5, 3, 0, 4, 5, 3, 4, 0], '12 - - 14 12 - 9 - | 10 - - 12 10 - 7 - | 11 - - 9 11 - 14 - | 13 - - - 11 - - - | 16 - - 14 12 - 14 - | 17 - - 16 14 - 12 - | 15 - 13 - 11 - 13 - | 14 - - - - - . .'),
-        form=[('A', 'harfa rogi:mel- pad kontrabas:bas dzwonki:blask'), ('A', 'harfa smyczki:mel fiddle:mel chorO pad kontrabas:bas taiko2'), ('B', 'smyczki:mel trabki:mel- rogi:kontra chor pad staccato:ost kontrabas:bas taiko2 kotly dzwony:blask'),
-              ('A', 'harfa whistle:mel fiddle:mel lutnia:arp kontrabas:bas bodhran'), ('B', 'smyczki:mel fiddle:mel trabki:mel- rogi:kontra puzony:akcent chor pad staccato:ost kontrabas:bas taiko3 werbel kotly dzwony:blask')]),
+    # koci walc: przytulny, figlarny, bez bębnów – zupełnie inny nastrój niż krainy
+    'menu': dict(n=6, tempo=252, key=67, scale='major', cichy=True,
+        A=([0, 2, 3, 0, 1, 4, 0, 4], '4 - 2 - 4 - | 6 - 4 - 2 - | 5 - 7 - 5 - | 4 - - - - . | 3 - 5 - 8 - | 6 - 4 - 1 - | 2 - 4 - 7 - | 6 - - - 4 .'),
+        B=([3, 2, 1, 0, 3, 2, 4, 0], '7 - 9 10 12 - | 11 - 9 - 6 - | 10 - 8 - 5 - | 9 - - 7 4 - | 7 - 9 10 12 - | 13 - 11 - 9 - | 11 - 8 - 6 - | 7 - - - - .'),
+        form=[('A', 'pozytywka:mel+ pizz:walc'), ('A', 'klarnet:mel pizz:walc cieply:cicho pozytywka:blask'), ('B', 'skrzypce:mel klarnet:mel3 pizz:walc akordeon:walc cieply:cicho gliss'),
+              ('A', 'akordeon:mel pozytywka:mel+ pizz:walc wiolonczela:kontra'), ('B', 'klarnet:mel flet:mel+ skrzypce:mel3 pizz:walc akordeon:walc harfa cieply:cicho gliss'), ('A', 'pozytywka:mel+ pizz:walc chorO:cicho')]),
+    # leśna jiga: flażolet i skrzypce ludowe
+    'las': dict(n=6, tempo=348, key=62, scale='dorian',
+        A=([0, 6, 3, 0, 0, 6, 4, 0], '7 8 9 11 - 9 | 10 9 8 6 - 8 | 10 11 12 10 - 7 | 9 8 7 4 - - | 7 8 9 11 - 9 | 10 11 12 13 - 10 | 11 9 8 6 7 8 | 7 - 7 7 - .'),
+        B=([2, 6, 0, 0, 2, 6, 4, 0], '13 - 11 9 10 11 | 13 12 10 8 - 10 | 11 12 11 9 - 7 | 9 - 11 14 - - | 16 15 13 11 - 13 | 15 13 12 10 - 8 | 11 9 8 6 7 8 | 7 - 9 7 - .'),
+        form=[('A', 'harfa whistle:mel cieply:cicho burdon'), ('A', 'lutnia:arp fiddle:mel whistle:mel kontrabas:bas burdon bodhran klaski'), ('B', 'lutnia:arp fiddle:mel skrzypce:mel3 pad kontrabas:bas bodhran klaski rogi:kontra gliss'),
+              ('A', 'harfa fletnia:mel chorO dzwonki:blask kontrabas:bas'), ('B', 'smyczki:mel fiddle:mel whistle:mel+ rogi:kontra chor pad kontrabas:bas taiko2 bodhran klaski lutnia:arp gliss'),
+              ('A', 'smyczki:mel fiddle:mel trabki:mel3 rogi:kontra chor pad staccato:ost kontrabas:bas sub taiko3 klaski', 2), ('B', 'smyczki:mel fiddle:mel whistle:mel+ rogi:kontra trabki:mel3 chor pad staccato:ost kontrabas:bas sub taiko3 klaski kotly gliss', 2)]),
+    # kryształowa elektronika: pulsujący syntezator, dzwoneczki, głosy, rytm 3+3+2
+    'jaskinie': dict(n=8, tempo=236, key=57, scale='minor',
+        A=([0, 5, 2, 6, 0, 5, 3, 4], '7 - - 9 - - 11 - | 12 - - 11 - 9 7 - | 9 - - 11 - - 13 - | 10 - - 8 - - - . | 7 - - 9 - - 11 - | 14 - - 12 - 11 9 - | 10 - - 12 - - 10 - | 8 - - 11 - - - .'),
+        B=([5, 6, 0, 2, 5, 6, 0, 0], '14 - 14 12 - 14 16 - | 15 - 15 13 - 10 13 - | 14 - 11 9 - 11 14 - | 13 - - 11 - - . 9 | 14 - 14 12 - 14 16 - | 17 - 15 13 - 15 17 - | 16 - - 14 - - 11 - | 14 - - - - - . .'),
+        form=[('A', 'krysztal:echo celesta:mel cieply:cicho'), ('A', 'krysztal:echo celesta:mel+ glos:mel wiolonczela:kontra basSyn:puls cieply:cicho sub rock1'), ('B', 'krysztal:echo smyczki:mel glos:mel skrzypce:mel3 synteza:ost basSyn:puls chorO pad sub rock2 gliss'),
+              ('A', 'celesta:arp fletnia:mel chorO:cicho wiolonczela:kontra krysztal:echo'), ('B', 'krysztal:echo synteza:ost smyczki:mel fiddle:mel rogi:kontra chor pad basSyn:puls sub rock2 taiko2 dzwonki:blask gliss', 2)]),
+    # rycerski marsz-rock: dudy, rogi, gitary
+    'ruiny': dict(n=8, tempo=222, key=64, scale='dorian',
+        A=([0, 0, 6, 3, 0, 2, 6, 0], '4 - 4 7 - 7 8 9 | 11 - 9 7 - 4 7 - | 8 - 8 10 - 8 6 - | 7 - 5 3 - - 5 7 | 4 - 4 7 - 7 8 9 | 11 - 13 11 - 9 11 - | 10 - 8 6 - 8 10 8 | 7 - - 7 - - . .'),
+        B=([2, 6, 3, 0, 2, 6, 3, 0], '13 - - 11 13 - 11 9 | 10 - - 8 10 - 13 - | 12 - 10 12 - 14 12 10 | 11 - - 9 7 - - - | 13 - - 11 13 - 16 - | 15 - - 13 10 - 13 - | 12 - 14 12 - 10 8 7 | 7 - - 7 - - . .'),
+        form=[('A', 'burdon dudy:mel taiko1 staccato:ost'), ('A', 'burdon rogi:mel dudy:mel staccato:ost kontrabas:bas werbel taiko2 klaski'), ('B', 'smyczki:mel rogi:mel- trabki:mel3 chor staccato:ost gitara:ost kontrabas:bas sub werbel rock2 gliss'),
+              ('A', 'lutnia:arp fiddle:mel wiolonczela:kontra chorO:cicho bodhran kontrabas:bas'), ('B', 'smyczki:mel fiddle:mel trabki:mel3 rogi:kontra puzony:akcent chor pad gitara:ost staccato:ost kontrabas:bas sub taiko3 rock2 werbel kotly gliss', 2)]),
+    # lot nad chmurami: kołyszące 6/8, flet i szerokie smyczki
+    'chmury': dict(n=6, tempo=276, key=65, scale='major',
+        A=([0, 4, 5, 3, 0, 4, 3, 0], '4 - 7 9 - 8 | 8 - 6 4 - 6 | 7 - 9 12 - 11 | 10 - 9 7 - - | 11 - 9 7 - 9 | 8 - 11 13 - 11 | 12 - 10 7 8 10 | 9 - - 7 - .'),
+        B=([3, 0, 4, 5, 3, 0, 4, 0], '14 - 12 10 - 12 | 11 - 9 7 - 9 | 11 - 13 15 - 13 | 14 - - 12 - 9 | 12 - 14 17 - 14 | 16 - 14 11 - 9 | 13 - 11 8 - 6 | 7 - - - - .'),
+        form=[('A', 'harfa flet:mel cieply:cicho dzwonki:blask'), ('A', 'harfa flet:mel skrzypce:mel3 chorO pad kontrabas:bas bodhran gliss'), ('B', 'harfa smyczki:mel flet:mel rogi:kontra chor pad kontrabas:bas sub taiko2 dzwonki:blask gliss'),
+              ('A', 'harfa glos:mel fletnia:mel cieply:cicho wiolonczela:kontra'), ('B', 'harfa smyczki:mel fiddle:mel rogi:kontra chor pad staccato:ost kontrabas:bas sub taiko2 klaski gliss'),
+              ('B', 'harfa smyczki:mel flet:mel trabki:mel3 rogi:kontra chor pad staccato:ost kontrabas:bas sub taiko3 klaski kotly dzwony:blask gliss', 2)]),
+    # bitwa o zachodzie: gitary, chór, elektronika, pełna moc
+    'zachod': dict(n=8, tempo=300, key=59, scale='minor', harm=True,
+        A=([0, 5, 2, 6, 0, 5, 3, 4], '7 - 7 9 - 7 11 - | 12 - 11 9 - 7 9 - | 13 - 11 9 - 11 13 - | 10 - 8 10 - 13 12 10 | 11 - 11 14 - 11 9 - | 12 - 14 16 - 14 12 - | 14 - 12 10 - 12 14 - | 13 - - 11 - - 8 -'),
+        B=([5, 6, 2, 0, 5, 6, 4, 4], '16 - - 14 - - 12 14 | 15 - - 13 - - 10 13 | 13 - 15 16 - 15 13 11 | 14 - - 11 - - - . | 16 - - 14 - - 16 19 | 17 - - 15 - - 13 15 | 15 - 13 11 - 13 15 18 | 18 - - 15 - - . .'),
+        form=[('A', 'staccato:ost skrzypce:mel chor:cicho sub taiko1'), ('A', 'staccato:ost synteza:ost smyczki:mel fiddle:mel rogi:kontra kontrabas:bas basSyn:puls taiko2 rock1'), ('B', 'staccato:ost gitara:ost smyczki:mel trabki:mel3 chor rogi:kontra puzony:akcent kontrabas:bas sub rock2 taiko3 gliss'),
+              ('A', 'harfa glos:mel wiolonczela:kontra chorO cieply:cicho'), ('A', 'staccato:ost gitara:ost trabki:mel- smyczki:mel fiddle:mel chor puzony:akcent kontrabas:bas sub taiko2 rock2'),
+              ('B', 'staccato:ost gitara:ost synteza:ost smyczki:mel fiddle:mel trabki:mel3 chor pad rogi:kontra puzony:akcent kontrabas:bas sub taiko3 rock2 kotly dzwony:blask gliss', 2)]),
+    # szalony reel: komiczny fagot, potem galop całej orkiestry
+    'ucieczka': dict(n=8, tempo=356, key=55, scale='minor', harm=True,
+        A=([0, 0, 6, 6, 0, 0, 4, 0], '7 4 7 8 9 7 9 11 | 9 8 7 4 7 - 7 - | 6 3 6 8 10 8 6 8 | 10 9 8 6 8 - 8 - | 7 4 7 8 9 7 9 11 | 14 11 9 11 14 - 11 - | 13 11 8 11 13 11 8 6 | 7 - 7 7 7 - . .'),
+        B=([2, 6, 0, 4, 2, 6, 4, 0], '13 - 11 13 16 - 13 11 | 15 13 10 13 15 - 13 - | 14 - 11 14 16 - 14 11 | 13 11 8 11 13 - - - | 16 - 13 16 18 - 16 13 | 17 15 13 15 17 - 15 - | 18 15 13 11 13 15 13 11 | 14 - 14 14 14 - . .'),
+        form=[('A', 'fagot:mel- tuba:umpa pizz:umpa klaski'), ('A', 'fiddle:mel fagot:mel- tuba:umpa lutnia:umpa staccato:ost bodhran klaski'), ('B', 'fiddle:mel smyczki:mel skrzypce:mel3 gitara:ost chor kontrabas:bas sub rock2 rogi:kontra gliss'),
+              ('A', 'whistle:mel fagot:mel- akordeon:umpa tuba:umpa bodhran klaski'), ('A', 'fiddle:mel trabki:mel- gitara:ost puzony:akcent chor kontrabas:bas sub rock2 taiko2', 2),
+              ('B', 'smyczki:mel fiddle:mel whistle:mel+ skrzypce:mel3 gitara:ost staccato:ost chor puzony:akcent rogi:kontra kontrabas:bas sub taiko3 rock2 kotly gliss', 2)]),
+    # święto kotów: radosny hornpipe w dur
+    'final': dict(n=8, tempo=312, key=62, scale='major',
+        A=([0, 3, 0, 4, 0, 3, 4, 0], '4 - 7 8 9 - 7 9 | 10 - 9 10 12 - 10 - | 11 - 9 7 9 - 11 - | 8 - - 6 4 - - - | 4 - 7 8 9 - 7 9 | 10 - 12 14 12 - 10 - | 11 - 10 8 6 - 8 - | 7 - 7 7 7 - . .'),
+        B=([5, 3, 0, 4, 5, 3, 4, 0], '16 - 14 12 14 - 16 - | 17 - 16 14 12 - 10 - | 11 - 14 16 14 - 11 9 | 13 - - 11 8 - 11 - | 12 - 14 16 14 - 12 - | 14 - 17 16 14 - 12 10 | 11 - 13 15 13 - 11 8 | 14 - 14 14 14 - . .'),
+        form=[('A', 'lutnia:arp fiddle:mel klaski burdon'), ('A', 'lutnia:arp fiddle:mel whistle:mel+ akordeon:umpa kontrabas:bas bodhran klaski'), ('B', 'smyczki:mel fiddle:mel trabki:mel3 rogi:kontra chor pad kontrabas:bas sub taiko2 klaski dzwony:blask gliss'),
+              ('A', 'harfa klarnet:mel flet:mel+ pizz:umpa cieply:cicho'), ('B', 'smyczki:mel fiddle:mel skrzypce:mel3 rogi:kontra chor pad staccato:ost kontrabas:bas sub rock2 klaski gliss'),
+              ('B', 'smyczki:mel fiddle:mel whistle:mel+ trabki:mel3 rogi:kontra puzony:akcent chor pad staccato:ost kontrabas:bas sub taiko3 rock2 klaski kotly dzwony:blask gliss', 2)]),
 }
 
 
@@ -71,8 +88,11 @@ class Song:
         self.name, self.d = name, SONGS[name]
         self.n, self.sc = self.d['n'], SCALES[self.d['scale']]
         self.rnd = random.Random(name)
+        self.rockset = False
         self.ev = []                  # (czas w ósemkach, dane MIDI)
         self.chan = {}
+        self.tr = 0                   # transpozycja bieżącej sekcji
+        self.fx = []                  # efekty dogrywane w masterze: (rodzaj, czas, wysokość, długość)
         self.sound = {t: [([(None if x == '.' else x) for x in bar.split()]) for bar in self.d[t][1].split('|')] for t in 'AB'}
         for t in 'AB':
             assert len(self.sound[t]) == 8 and all(len(b) == self.n for b in self.sound[t]), (name, t, [len(b) for b in self.sound[t]])
@@ -82,7 +102,7 @@ class Song:
         k = self.d['key'] % 12
         p = k - 12 * (k >= 7) + 12 * (deg // 7) + self.sc[deg % 7]
         if self.d.get('harm') and chord == 4 and deg % 7 == 6: p += 1
-        return p + low
+        return p + low + self.tr
 
     def near(self, deg, chord, center):
         p = self.pitch(deg, chord, 0)
@@ -90,6 +110,9 @@ class Song:
 
     def ch(self, ins):
         if ins == 'bebny': return 9
+        if ins == 'rock':              # drugi zestaw perkusji (kanał 9 w drugim pliku)
+            if not self.rockset: self.ev += [(0, 25, bytes([0xC0, 16])), (0, 25, bytes([0xB0, 7, 84]))]; self.rockset = True
+            return 25
         if ins not in self.chan:
             c = [c for c in range(32) if c % 16 != 9][len(self.chan)]      # kanał 9 to perkusja; 16–31 trafiają do drugiego pliku
             self.chan[ins] = c
@@ -107,7 +130,7 @@ class Song:
         c = self.ch(ins)
         for i in range(17): self.ev.append((t + dur * i / 16, c, bytes([0xB0, 11, int(a + (b - a) * i / 16)])))
 
-    def melody(self, ins, tune, t0, shift, vel, legato=True):
+    def melody(self, ins, tune, t0, shift, vel, legato=True, third=False):
         prev = None
         cells = [(b, i, x) for b, bar in enumerate(self.sound[tune]) for i, x in enumerate(bar)]
         k = 0
@@ -117,12 +140,14 @@ class Song:
             ln = 1
             while k < len(cells) and cells[k][2] == '-': ln += 1; k += 1
             chord = self.d[tune][0][b]
-            p = self.pitch(int(x), chord, shift)
+            deg = int(x)
+            if third: deg = next((deg - o for o in (2, 3, 4) if (deg - o - chord) % 7 in (0, 2, 4)), deg - 2)   # drugi głos: najbliższy dźwięk akordu poniżej
+            p = self.pitch(deg, chord, shift)
             t = t0 + b * self.n + i
             accent = 9 if i == 0 else 4 if i in (3, 4) else 0
             v = vel + accent + 8 * np.sin(np.pi * (b % 4 + i / self.n) / 4)     # fraza wznosi się i opada
-            if ins in ('fiddle', 'whistle', 'fletnia', 'flet') and ln >= 2 and prev is not None and self.rnd.random() < 0.4:
-                self.note(ins, t - 0.14, 0.13, self.pitch(int(x) + 1, chord, shift), v - 22, 0)    # celtycka przednutka
+            if ins in ('fiddle', 'whistle', 'fletnia', 'flet', 'dudy') and ln >= 2 and prev is not None and self.rnd.random() < 0.4:
+                self.note(ins, t - 0.14, 0.13, self.pitch(deg + 1, chord, shift), v - 22, 0)    # celtycka przednutka
             self.note(ins, t, ln * (1.03 if legato else 0.7), p, v)
             prev = p
 
@@ -130,15 +155,18 @@ class Song:
         ins, _, mode = spec.partition(':')
         n, T = self.n, 8 * self.n
         chords = self.d[tune][0]
-        k6 = self.d['key'] % 12
         power = sec / max(1, last)
         beats = [0, 3] if n == 6 else [0, 2, 4, 6]
-        if ins.startswith('taiko') or ins in ('bodhran', 'werbel', 'kotly'): return self.drums(ins, chords, t0)
+        if ins.startswith('taiko') or ins.startswith('rock') or ins in ('bodhran', 'werbel', 'kotly', 'klaski'): return self.drums(ins, chords, t0)
         if mode.startswith('mel'):
-            shift = 60 + {'': 0, '-': -12, '+': 12}[mode[3:]]
+            shift = 60 + {'': 0, '-': -12, '+': 12, '3': 0}[mode[3:]]
+            if mode == 'mel3': return self.melody(ins, tune, t0, shift, 80, third=True)
             if ins == 'smyczki':                                    # skrzypce w oktawach + solowe skrzypce dla wyrazistości
                 self.melody('smyczki', tune, t0, shift, 88); self.melody('smyczki', tune, t0, shift - 12, 74); self.melody('skrzypce', tune, t0, shift, 70)
             else: self.melody(ins, tune, t0, shift, 90, ins != 'fagot')
+            return
+        if ins == 'gliss':                                         # harfa rozbiega się w górę na wejściu do sekcji
+            for i in range(14): self.note('gliss', t0 - 2.2 + i * 0.16, 3, self.pitch(chords[0] + [0, 1, 2, 4, 5][i % 5] + 7 * (i // 5), 0, 60), 58 + i * 3, 0.3)
             return
         for b, c in enumerate(chords):
             t = t0 + b * n
@@ -153,6 +181,9 @@ class Song:
                 root = self.near(c, c, 45)
                 hi = lambda o: root + self.pitch(c + o, c, 0) - self.pitch(c, c, 0)
                 pat = [0, 0, 4, 0, 7, 4] if n == 6 else [0, 0, 7, 0, 4, 0, 7, 4]
+                if ins == 'synteza':                               # pulsujący syntezator w szesnastkach
+                    for i in range(2 * n): self.note(ins, t + i / 2, 0.4, hi((0, 4, 7, 9)[i % 4]) + 12, 62 + 16 * (i % 4 == 0) + 10 * power, 0.2)
+                    continue
                 for i, o in enumerate(pat):
                     v = 78 + 18 * (i in beats[::2] or i == 0) + 6 * power
                     self.note(ins, t + i, 0.42, hi(o), v, 0.5)
@@ -162,6 +193,19 @@ class Song:
                 p = self.near(c, c, 36)
                 for i in ([0, 3] if n == 6 else [0, 3, 4, 6]): self.note(ins, t + i, 1.4 if n == 8 else 2.6, p, 92 if i == 0 else 78)
                 self.note('wiolonczela', t, n * 0.95, p + 12, 66)
+            elif ins == 'burdon':                                  # długi dźwięk jak w dudach
+                self.note('wiolonczela', t, n * 1.02, self.near(0, 0, 38), 78, 0.4); self.note('altowki', t, n * 1.02, self.near(4, 0, 50), 66, 0.4)
+            elif ins == 'sub': self.fx.append(('sub', t, self.near(c, c, 33), n))
+            elif mode == 'puls':
+                for i in ([0, 1.5, 3, 4, 5.5, 7] if n == 8 else [0, 2, 3, 5]): self.note(ins, t + i, 0.8, self.near(c, c, 36) + (12 if i in (3, 7, 5) else 0), 88, 0.3)
+            elif mode == 'echo':                                   # dzwoneczki z gasnącym echem
+                for i in range(0, n, 2):
+                    p = self.near(c, c, 72) + self.pitch(c + (0, 4, 7, 2)[i // 2 % 4], c, 0) - self.pitch(c, c, 0)
+                    for e in range(3): self.note(ins, t + i + e * 1.5, 1.6, p, 82 - e * 24, 0.3)
+            elif mode == 'walc':
+                self.note(ins, t, 1.6, self.near(c, c, 43), 92)
+                for i in (2, 4):
+                    for d in tri: self.note(ins, t + i, 0.9 if ins == 'pizz' else 1.2, self.near(d, c, 62), 62)
             elif mode == 'umpa':                                   # komiczne „um-pa” w ucieczce
                 if ins == 'tuba':
                     for i, o in ((0, 0), (4, 4)): self.note(ins, t + i, 0.9, self.near(c + o, c, 38), 92)
@@ -193,7 +237,18 @@ class Song:
         for b in range(8):
             t = t0 + b * n
             fill = b in (3, 7)
-            if kind == 'bodhran':
+            if kind == 'klaski':                                   # klaskanie i tamburyn: skoczność
+                for i in ([3] if n == 6 else [2, 6]): self.note('rock', t + i, 0.4, 39, 72, 0.5)
+                for i in range(n): self.note('rock', t + i, 0.3, 54, 58 if i in ((0, 3) if n == 6 else (2, 6)) else 34, 0.4)
+            elif kind.startswith('rock'):
+                full = kind[-1] == '2'
+                for i, v in (((0, 112), (2, 78), (3, 60), (5, 82)) if n == 6 else ((0, 114), (3, 96), (5, 84) if full else (4, 92))): self.note('rock', t + i, 0.4, 36, v, 0.2)
+                for i in ([3] if n == 6 else [2, 6]): self.note('rock', t + i, 0.4, 40 if full else 37, 100 if full else 66, 0.2)
+                for i in range(n): self.note('rock', t + i, 0.3, 42, 54 if i % 2 else 70, 0.3)
+                if b == 0 and full: self.note('rock', t, 4, 49, 96, 0)
+                if fill and full:
+                    for i in range(8): self.note('rock', t + n - 2 + i * 0.25, 0.3, (48, 48, 47, 47, 45, 45, 41, 41)[i], 76 + i * 5, 0.2)
+            elif kind == 'bodhran':
                 for i, v in enumerate([84, 40, 56, 72, 42, 60] if n == 6 else [86, 40, 62, 44, 78, 42, 66, 52]): self.note('taiko', t + i, 0.8, 55 if v > 65 else 62, v * 0.8, 0.6)
                 for i in ([2, 5] if n == 6 else [2, 6]): self.hit(t + i, 54, 44)
             elif kind.startswith('taiko'):
@@ -218,13 +273,19 @@ class Song:
     def build(self):
         t = 0
         form = self.d['form']
-        for s, (tune, layers) in enumerate(form):
+        for s, (tune, layers, *tr) in enumerate(form):
+            self.tr = tr[0] if tr else 0
+            if s and not self.d.get('cichy'):                      # filmowe wejście w sekcję: narastający szum i uderzenie
+                big = 'sub' in layers.split()
+                self.fx.append(('szum', t - self.n, 1.0 if big else 0.45, self.n))
+                if big: self.fx.append(('bum', t, self.near(0, 0, 30), 6))
             for spec in layers.split(): self.layer(spec, tune, t, s, len(form) - 1)
             t += 8 * self.n
         # zakończenie: wybrzmiewający akord toniczny – pętla wraca po oddechu do cichego początku
         for ins, cen, v in (('pad', 58, 84), ('chor', 62, 80), ('harfa', 60, 80)):
             for d in (0, 2, 4): self.note(ins, t, self.n * 0.9, self.near(d, 0, cen), v)
-        self.note('kontrabas', t, self.n * 0.9, self.near(0, 0, 36), 92); self.note('taiko', t, 2, 36, 104)
+        self.note('kontrabas', t, self.n * 0.9, self.near(0, 0, 36), 92)
+        if not self.d.get('cichy'): self.note('taiko', t, 2, 36, 104); self.fx.append(('bum', t, self.near(0, 0, 30), 6))
         self.length = t + self.n
         return self
 
@@ -235,7 +296,7 @@ class Song:
             out = [x & 127]; x >>= 7
             while x: out.append(x & 127 | 128); x >>= 7
             return bytes(out[::-1])
-        body = b'\x00\xff\x51\x03' + round(60e6 / self.d['tempo']).to_bytes(3, 'big') + b'\x00\xc9\x30'      # zestaw perkusji orkiestrowej
+        body = b'\x00\xff\x51\x03' + round(60e6 / self.d['tempo']).to_bytes(3, 'big') + (b'\x00\xc9\x10' if part else b'\x00\xc9\x30')      # zestaw perkusji orkiestrowej
         now = 0
         for t, _, c, m in ev:
             body += var(t - now) + bytes([m[0] | c % 16]) + m[1:]; now = t
@@ -257,18 +318,46 @@ def hall(sr, rng):
     return ir / np.sqrt((ir ** 2).sum(0))
 
 
-def master(x, sr, seconds):
+def effects(s, sr, n):
+    """Efekty liczone wprost: głęboki sub-bas, narastający szum przed sekcją i niskie uderzenie."""
+    y = np.zeros((n, 2)); q = 60 / s.d['tempo']; rng = np.random.default_rng(3)
+    for kind, t, p, d in s.fx:
+        a = int(max(0, t) * q * sr); m = min(int(d * q * sr * (1.0 if kind != 'bum' else 1.6)), n - a)
+        if m <= 0: continue
+        u = np.arange(m) / sr; k = u / (m / sr)
+        if kind == 'sub':
+            f = 440 * 2 ** ((p - 69) / 12)
+            w = np.sin(2 * np.pi * f * u) + 0.25 * np.sin(4 * np.pi * f * u)
+            pulse = 0.55 + 0.45 * np.exp(-((u / q) % (3 if s.n == 6 else 4)) * 0.9)      # „pompowanie” w rytmie bębnów
+            e = w * pulse * np.minimum(1, np.minimum(u, u[-1] - u) / 0.02) * 0.085; st = (1, 1)
+        elif kind == 'bum':
+            f = 34 + 60 * np.exp(-u * 9)
+            e = np.sin(2 * np.pi * np.cumsum(f) / sr) * np.exp(-u * 2.6) * 0.30; st = (1, 1)
+        else:
+            z = rng.standard_normal(m); lo = sosfilt(butter(2, [300, 1500], 'band', fs=sr, output='sos'), z); hi = sosfilt(butter(2, [2500, 9000], 'band', fs=sr, output='sos'), z)
+            e = (lo * (1 - k) + hi * k) * k ** 2.5 * np.minimum(1, (1 - k) / 0.02) * 0.075 * p
+            y[a:a + m, 0] += e * np.cos(k * 1.4); y[a:a + m, 1] += e * np.sin(0.17 + k * 1.4); continue
+        y[a:a + m, 0] += e * st[0]; y[a:a + m, 1] += e * st[1]
+    return y
+
+
+def master(x, sr, seconds, s):
     x = x.astype(np.float64) / 32768
     x = np.concatenate([x, np.zeros((sr * 3, 2))])[:int(sr * (seconds + 1.6))]
     x = sosfilt(butter(2, 32, 'high', fs=sr, output='sos'), x, axis=0)
     ir = hall(sr, np.random.default_rng(7))
     wet = np.stack([fftconvolve(x[:, i], ir[:, i])[:len(x)] for i in range(2)], 1)
-    x = x + 0.32 * wet
+    x = x + 0.36 * wet
+    mid, side = x.mean(1), (x[:, 0] - x[:, 1]) / 2                  # szersza panorama, cieplejszy dół
+    x = np.stack([mid + 1.35 * side, mid - 1.35 * side], 1)
+    x += 0.35 * sosfilt(butter(1, 140, 'low', fs=sr, output='sos'), x, axis=0)
+    x *= 0.13 / np.sqrt((x ** 2).mean())
+    x += effects(s, sr, len(x))
     # wolny kompresor: ciche początki zostają cichsze, ale słyszalne pod dźwiękami gry
     env = np.sqrt(np.maximum(1e-9, fftconvolve((x ** 2).mean(1), np.hanning(int(sr * 0.8)) / np.hanning(int(sr * 0.8)).sum(), 'same')))
     ref = np.sqrt((x ** 2).mean())
     x *= ((np.maximum(env, ref * 0.12) / ref) ** -0.4)[:, None]
-    x *= 10 ** (-17 / 20) / np.sqrt((x ** 2).mean())
+    x *= 10 ** (-16 / 20) / np.sqrt((x ** 2).mean())
     x = np.tanh(x * 1.05) / 1.05
     x *= min(1, 0.94 / np.abs(x).max())
     f = int(sr * 1.4); x[-f:] *= (np.linspace(1, 0, f) ** 1.5)[:, None]
@@ -279,7 +368,7 @@ def render(name, a, tmp):
     import lameenc
     s = Song(name).build()
     x = None
-    for part in range(2 if max(s.chan.values()) > 15 else 1):       # do 16 kanałów w jednym przebiegu syntezatora
+    for part in range(2 if max(s.chan.values()) > 15 or s.rockset else 1):       # do 16 kanałów w jednym przebiegu syntezatora
         mid, wav = f'{tmp}/{name}{part}.mid', f'{tmp}/{name}{part}.wav'
         s.midi(mid, part)
         subprocess.run([a.synth, '-ni', '-q', '-R', '0', '-C', '0', '-g', '0.35', '-r', '44100', '-F', wav, a.sf, mid], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -291,7 +380,7 @@ def render(name, a, tmp):
             x[:len(y)] += y
     clip = (np.abs(x) >= 32767).mean()
     sec = s.length * 60 / s.d['tempo']
-    y = master(x, sr, sec)
+    y = master(x, sr, sec, s)
     enc = lameenc.Encoder(); enc.set_bit_rate(a.kbps); enc.set_in_sample_rate(sr); enc.set_channels(2); enc.set_quality(2); enc.silence()
     (OUT / f'{name}.mp3').write_bytes(enc.encode((y * 32767).astype('<i2').tobytes()) + enc.flush())
     part = 8 * s.n * 60 / s.d['tempo']
@@ -304,9 +393,9 @@ def render(name, a, tmp):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--synth', required=True); ap.add_argument('--sf', required=True)
-    ap.add_argument('--tylko', default=','.join(SONGS)); ap.add_argument('--kbps', type=int, default=112)
+    ap.add_argument('--wyjscie', default=str(OUT)); ap.add_argument('--tylko', default=','.join(SONGS)); ap.add_argument('--kbps', type=int, default=112)
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding='utf8')
-    OUT.mkdir(parents=True, exist_ok=True)
+    OUT = Path(a.wyjscie); OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(4) as ex:
         for line in ex.map(lambda n: render(n, a, tmp), a.tylko.split(',')): print(line, flush=True)

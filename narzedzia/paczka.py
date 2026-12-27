@@ -35,7 +35,7 @@ for name in re.findall(r"'(\w+)'", files):
         shutil.copy(png, OUT / 'assets')
 
 # własna muzyka: assets/muzyka/<utwór>.mp3|ogg + autorzy.txt (dopisywani do CZYTAJ.txt)
-TRACKS = ['las', 'jaskinie', 'ruiny', 'chmury', 'zachod', 'ucieczka', 'final']
+TRACKS = ['menu', 'las', 'jaskinie', 'ruiny', 'chmury', 'zachod', 'ucieczka', 'final']
 MUSIC = ROOT / 'assets' / 'muzyka'
 songs = []
 for t in TRACKS:

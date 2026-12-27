@@ -3,3 +3,5 @@ __pycache__/
 *.log
 # paczka budowana przez narzedzia/paczka.py
 wydanie/
+# robocze propozycje muzyki (narzedzia/komponuj.py)
+propozycje_muzyki/
