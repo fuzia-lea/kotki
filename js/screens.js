@@ -17,6 +17,15 @@ const THEMES = [
     ground: '#fdfbff', groundDark: '#cfc9ee', top: '#ffffff', topLight: '#ffffff' },
   { kind: 'sunset', sky: ['#3a1d78', '#f08a6e'], far: '#4b2c8a', near: '#2a1a5c', particle: '#8fe0ff',
     ground: '#17143f', groundDark: '#120f33', top: '#2d2370', topLight: '#6fd8ff' },
+  // sekcja Zaczarowany Las, poziomy 2–5 (poziom 1 = wpis pierwszy)
+  { kind: 'forest', sky: ['#0f3a3c', '#4fb08e'], far: '#1c5450', near: '#0f3533', particle: '#b8ffe0', ciemno: 0.45,
+    ground: '#23474a', groundDark: '#173437', top: '#2f9a70', topLight: '#6fe0a0' },
+  { kind: 'forest', sky: ['#c98a2c', '#ffe08a'], far: '#8a6a3a', near: '#57401f', particle: '#ffb45a',
+    ground: '#4a3c2e', groundDark: '#33291f', top: '#d39a1e', topLight: '#ffd34a' },
+  { kind: 'forest', sky: ['#4a3a8a', '#a58ae0'], far: '#4c3f86', near: '#2c2456', particle: '#f3c8ff', ciemno: 0.5,
+    ground: '#3a3450', groundDark: '#28233a', top: '#a565b8', topLight: '#dd9ae6' },
+  { kind: 'forest', sky: ['#0a2348', '#2470b0'], far: '#123a68', near: '#0a2344', particle: '#9fe8ff', ciemno: 0.6,
+    ground: '#1c3a5e', groundDark: '#122844', top: '#1f95ae', topLight: '#4fd4e8' },
 ];
 
 function hash(i) {
@@ -448,7 +457,7 @@ function drawHelp(ctx, t) {
     ['P lub Esc – pauza   ·   M – dźwięk   ·   F – pełny ekran   ·   działa też pad i dotyk', '#fff'],
     ['Shift – Szprotek: zryw, usypia grzybki   ·   Fuzia: stop, czas!   ·   Kłaczek: przytrzymaj skok', '#d9c2ff'],
     ['Zasady', '#ffe36b'],
-    ['Zbierz wymaganą liczbę smaczków – kotek urośnie i przejdzie do następnej krainy.', '#fff'],
+    ['Zbierz wymaganą liczbę smaczków – kotek przejdzie dalej, a po całej krainie urośnie.', '#fff'],
     [`Zielony, śmierdzący smaczek = sraczka! Masz ${DIARRHEA_TIME} s, żeby dobiec do kuwety.`, '#c9f59a'],
     ['Skok na głowę usypia ogniki i grzybki. Uważaj na ciernie, kałuże i przepaści.', '#fff'],
     ['Wpadka cofa kotka do ostatniego zapalonego kamienia runicznego.', '#fff'],
@@ -493,16 +502,22 @@ function selectHit(tap) {
   return -1;
 }
 
+// „Zaczarowany Las · poziom 2 z 5”, a w krainie z jednym poziomem: „Kraina 2 z 5”.
+function levelLabel(i) {
+  const s = LEVELS[i].sekcja, list = levelsOf(s);
+  return list.length > 1 ? `${SECTIONS[s]}   ·   poziom ${list.indexOf(i) + 1} z ${list.length}` : `Kraina ${s + 1} z ${SECTIONS.length}`;
+}
+
 function drawCard(ctx, t, levelIndex, def) {
   const L = LEVELS[levelIndex];
   const land = L.land ?? levelIndex;
   drawBackground(ctx, land, t * 15, 40, t);
   ctx.fillStyle = 'rgba(10,8,20,0.5)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  text(ctx, L.escape ? 'Finał' : `Kraina ${levelIndex + 1} z ${LEVELS.length - 1}`, VIEW_W / 2, 60, 18, '#cfc8ee');
+  text(ctx, levelLabel(levelIndex), VIEW_W / 2, 60, 18, '#cfc8ee');
   text(ctx, L.name, VIEW_W / 2, 100, 36, '#ffe9a8');
   text(ctx, L.subtitle, VIEW_W / 2, 140, 14, '#ece8ff');
-  drawCat(ctx, def, VIEW_W / 2, 235, CAT_SIZES[land] * TILE * 1.6, 1, 'stand', t * 2);
+  drawCat(ctx, def, VIEW_W / 2, 235, CAT_SIZES[L.sekcja] * TILE * 1.6, 1, 'stand', t * 2);
   text(ctx, L.escape ? `${def.name}: dobiegnij do Złotej Kuwety!` : `${def.name}: zbierz ${L.required} smaczków`, VIEW_W / 2, 265, 20, '#fff');
   if (levelIndex === 0) {
     text(ctx, 'Zielone, śmierdzące smaczki są zepsute – grożą sraczką!', VIEW_W / 2, 295, 13, '#c9f59a');
@@ -513,7 +528,7 @@ function drawCard(ctx, t, levelIndex, def) {
 
 const PAUSE_MENU_TOP = 150;
 function pauseLabels() {
-  return ['Graj dalej', 'Zacznij krainę od nowa', 'Opcje', 'Mapa krain'];
+  return ['Graj dalej', 'Zacznij poziom od nowa', 'Opcje', 'Mapa krain'];
 }
 
 function drawPause(ctx, sel, t) {

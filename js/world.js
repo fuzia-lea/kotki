@@ -1,4 +1,4 @@
-// Elementy krain: sprężynki, kruszące się kamienie, ruchome platformy, wiatr, złote rybki, Złota Kuweta.
+// Elementy krain: sprężynki, grzyby-trampoliny, kłody, liście, kruszące się kamienie, ruchome platformy, wiatr, złote rybki, Złota Kuweta.
 // Platformy (Mover, Crumble) są jednostronne: można na nie wskoczyć od dołu i stanąć z góry.
 
 // Grafika przebarwiona na wybrany kolor (z pamięci podręcznej) – bez dodatkowych plików PNG.
@@ -36,6 +36,12 @@ class Spring {
     this.v = 0; this.k = 0;                 // ugięcie kapelusza (sprężyna)
   }
   hit() { this.k = -0.55; this.v = 0; }
+  // wyrzuca kotka w górę (wspólne dla gry i testu osiągalności)
+  launch(c) {
+    c.y = this.y - c.h;
+    c.vy = -Math.sqrt(2 * c.phys.gravity * (c.phys.jumpTiles + 3) * TILE);
+    c.launched = true; c.airDash = true; c.onGround = false;
+  }
   update(dt) { this.v += (-this.k * 420 - this.v * 11) * dt; this.k += this.v * dt; }
   draw(ctx, t) {
     const cx = this.x + this.w / 2, by = this.y + this.h;
@@ -61,11 +67,47 @@ class Spring {
   }
 }
 
+// Grzyb-trampolina (B): przytrzymany skok = wysokie odbicie, bez niego tylko małe podbicie.
+const CAP_HIGH = 2.5;                       // o ile kafelków wyżej niż zwykły skok
+class BounceCap extends Spring {
+  constructor(o) { super(o); this.x = o.x - 5; this.w = TILE + 10; this.y = o.y + 9; this.h = 23; }
+  launch(c) {
+    c.y = this.y - c.h;
+    c.vy = -Math.sqrt(2 * c.phys.gravity * (c.phys.jumpTiles + CAP_HIGH) * TILE);
+    c.launched = false; c.bouncy = true;    // puszczenie skoku skraca lot (Cat.update)
+    c.airDash = true; c.onGround = false;
+  }
+  draw(ctx, t) {
+    const cx = this.x + this.w / 2, by = this.y + this.h, breath = Math.sin(t * 2.4 + cx) * 0.03;
+    glow(ctx, cx, by - 16, 40, '255,150,235', 0.34 + breath * 3);
+    ctx.save();
+    ctx.translate(cx, by); ctx.scale(1 - this.k * 0.4 - breath, 1 + this.k + breath);
+    let g = ctx.createLinearGradient(-8, 0, 8, 0);            // trzon
+    g.addColorStop(0, '#f6e3ff'); g.addColorStop(1, '#b58ad0');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(-6, -13); ctx.quadraticCurveTo(-5, -5, -10, 0); ctx.lineTo(10, 0); ctx.quadraticCurveTo(5, -5, 6, -13); ctx.fill();
+    ctx.fillStyle = '#5b2a86'; ctx.beginPath(); ctx.ellipse(0, -12, 22, 5, 0, 0, Math.PI * 2); ctx.fill();
+    g = ctx.createLinearGradient(0, -28, 0, -10);             // sprężysty kapelusz
+    g.addColorStop(0, '#ff9be8'); g.addColorStop(0.55, '#d24fc4'); g.addColorStop(1, '#8a2fa8');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(-23, -12); ctx.bezierCurveTo(-23, -31, 23, -31, 23, -12); ctx.quadraticCurveTo(0, -7, -23, -12); ctx.fill();
+    ctx.fillStyle = 'rgba(255,245,255,0.92)';
+    for (const [x, y, r] of [[-12, -18, 3], [-1, -22, 3.6], [11, -18, 2.8], [4, -14, 1.8], [-6, -13.5, 1.6]]) { ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.75, 0, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+    for (let i = 0; i < 3; i++) {                             // zarodniki lecące w górę
+      const p = (t * 0.5 + i / 3 + cx * 0.013) % 1;
+      ctx.fillStyle = `rgba(255,205,250,${(1 - p) * 0.8})`;
+      ctx.beginPath(); ctx.arc(cx - 12 + i * 12 + Math.sin(t * 2 + i) * 3, by - 28 - p * 30, 1.6, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
 // ---------------------------------------------------------------- PLATFORMY
 
 const STONE = [
   ['#7d5f3e', '#4b3724', '#8fce5a'], ['#6257b8', '#352c74', '#8ff3ff'], ['#9a8c86', '#5e524e', '#a9c65a'],
   ['#ffffff', '#c3b8ec', '#ffd9f4'], ['#2d2a6e', '#15123c', '#6fd8ff'],
+  ['#4c5a46', '#26352f', '#6fe0a0'], ['#8a6236', '#4a321c', '#ffd34a'], ['#6a4a7c', '#35264a', '#dd9ae6'], ['#2f5578', '#14304c', '#4fd4e8'],
 ];
 function drawSlab(ctx, x, y, w, h, land, seed) {
   const [a, b, edge] = STONE[land];
@@ -145,6 +187,92 @@ class Crumble {
       ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1;     // pęknięcia
       ctx.beginPath(); ctx.moveTo(this.x + i * TILE + 12 + s, this.y + 3 + drop); ctx.lineTo(this.x + i * TILE + 16 + s, this.y + 7 + drop); ctx.lineTo(this.x + i * TILE + 13 + s, this.y + 11 + drop); ctx.stroke();
     }
+    ctx.restore();
+  }
+}
+
+// Pływająca kłoda: pod kotkiem powoli tonie w bagnie, bez niego wypływa.
+const LOG_SINK = 13, LOG_RISE = 26, LOG_DEEP = 40;      // px/s, px/s, największe zanurzenie w px
+class Log {
+  constructor(d) {
+    this.x = d.c * TILE + 2; this.w = d.w * TILE - 4; this.h = 17;
+    this.y0 = d.r * TILE + 7; this.y = this.prevY = this.y0; this.dx = 0;
+    this.deep = 0; this.ridden = 0; this.wt = hash(d.c) * 6;
+  }
+  step() { if (!this.ridden && this.deep < 1) Sfx.crumble(); this.ridden = 0.06; }
+  update(dt) {
+    this.wt += dt;
+    this.deep = this.ridden > 0 ? Math.min(LOG_DEEP, this.deep + LOG_SINK * dt) : Math.max(0, this.deep - LOG_RISE * dt);
+    this.ridden = Math.max(0, this.ridden - dt);
+    this.prevY = this.y;
+    this.y = this.y0 + this.deep + Math.sin(this.wt * 1.8) * 1.2 * (1 - this.deep / LOG_DEEP);
+  }
+  draw(ctx) {
+    const { x, y, w, h } = this, surf = this.y0 + 14;          // surf = tafla bagna
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x - 8, y - 14, w + 16, Math.max(1, surf + 5 - y + 14)); ctx.clip();
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, '#a87a4c'); g.addColorStop(0.45, '#7a5230'); g.addColorStop(1, '#3c2615');
+    ctx.fillStyle = g; roundRect(ctx, x, y, w, h, 8);
+    ctx.strokeStyle = 'rgba(45,26,12,0.55)'; ctx.lineWidth = 1;  // kora
+    for (let i = 0; i < w / 14; i++) { const a = x + 14 + i * 14; ctx.beginPath(); ctx.moveTo(a, y + 6 + hash(a) * 5); ctx.lineTo(a + 8, y + 6 + hash(a) * 5); ctx.stroke(); }
+    ctx.fillStyle = '#7fbf5a';                                  // mech
+    for (let i = 0; i < w / 10; i++) { const a = x + 5 + i * 10; if (hash(a) > 0.35 && a < x + w - 6) { ctx.beginPath(); ctx.ellipse(a, y + 1, 6, 2.6 + hash(a + 3) * 1.6, 0, 0, Math.PI * 2); ctx.fill(); } }
+    ctx.fillStyle = '#d9b27c'; ctx.beginPath(); ctx.ellipse(x + w - 4, y + h / 2, 4.5, h / 2 - 1, 0, 0, Math.PI * 2); ctx.fill();   // słoje
+    ctx.strokeStyle = '#8f6236'; ctx.beginPath(); ctx.ellipse(x + w - 4, y + h / 2, 2.4, h / 4, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = `rgba(215,255,130,${0.35 + this.deep / LOG_DEEP * 0.5})`; ctx.lineWidth = 1.5;   // kręgi na bagnie
+    const q = (this.wt * 0.7) % 1;
+    ctx.beginPath(); ctx.ellipse(x + w / 2, surf + 2, w / 2 + 3 + q * 6, 3 + q * 1.5, 0, 0, Math.PI); ctx.stroke();
+  }
+}
+
+// Spadający liść: kołysze się i opada, na dole znika i pojawia się znów u góry. Położenie zależy tylko od `t`.
+const LEAF_FADE = 0.5;
+class Leaf {
+  constructor(d) {
+    this.x0 = d.c * TILE; this.y0 = d.r * TILE; this.mx = 0; this.w = d.w * TILE; this.h = 12;
+    this.fall = d.ile * TILE; this.time = d.czas; this.faza = (d.faza || 0) * d.czas;
+    this.t = 0; this.x = this.x0; this.y = this.y0; this.dx = 0; this.gone = 0; this.ridden = 0;
+    this.update(0); this.dx = 0; this.prevY = this.y;
+  }
+  step() { this.ridden = 0.15; }
+  update(dt) {
+    this.t += dt; this.ridden = Math.max(0, this.ridden - dt);
+    this.p = (this.t + this.faza) % this.time;
+    const live = this.time - LEAF_FADE, k = Math.min(1, this.p / live);
+    this.gone = this.p > live ? 1 : 0;
+    const nx = this.x0 + Math.sin(k * Math.PI * 4) * 9, ny = this.y0 + this.fall * k;
+    this.dx = this.gone || ny < this.y ? 0 : nx - this.x;       // przeskok na górę nie zabiera kotka
+    this.prevY = ny < this.y ? ny : this.y;
+    this.x = nx; this.y = ny;
+  }
+  draw(ctx, t) {
+    const live = this.time - LEAF_FADE, a = this.gone ? 1 - (this.p - live) / LEAF_FADE : Math.min(1, this.p / 0.35);
+    const { w } = this, cx = this.x + w / 2, rot = Math.cos(this.p / live * Math.PI * 4) * 0.07 * (this.ridden ? 0.4 : 1);
+    ctx.save();
+    ctx.globalAlpha = a;
+    glow(ctx, cx, this.y + 8, w * 0.7, '255,190,80', 0.28);
+    ctx.translate(cx, this.y + (this.ridden ? 1.5 : 0)); ctx.rotate(rot);
+    const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 16);
+    g.addColorStop(0, '#ffc04a'); g.addColorStop(0.5, '#f27a2e'); g.addColorStop(1, '#c23f22');
+    ctx.fillStyle = g; ctx.strokeStyle = '#7a2414'; ctx.lineWidth = 1.3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const h = w / 2;
+    ctx.beginPath(); ctx.moveTo(-h - 11, -3); ctx.quadraticCurveTo(-h - 6, 3, -h + 2, 4); ctx.stroke();   // ogonek
+    ctx.beginPath(); ctx.moveTo(-h, 2);                          // wierzch: miękka łódeczka, na niej stoi kotek
+    ctx.quadraticCurveTo(-h * 0.5, -2, 0, 0); ctx.quadraticCurveTo(h * 0.6, -1, h + 8, -5);
+    const n = 5;                                                 // spód: zaokrąglone ząbki
+    let px = h + 8, py = -5;
+    for (let i = 1; i <= n; i++) {
+      const q = i / n, nx = h + 8 - (w + 8) * q, ny = i === n ? 2 : 5 + Math.sin(q * Math.PI) * 13;
+      ctx.quadraticCurveTo((px + nx) / 2 + 3, Math.max(py, ny) + 7, nx, ny);
+      px = nx; py = ny;
+    }
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,236,170,0.9)'; ctx.lineWidth = 1.4;                                       // nerwy
+    ctx.beginPath(); ctx.moveTo(-h + 2, 4); ctx.quadraticCurveTo(0, 9, h + 3, -2);
+    for (const q of [-0.45, -0.05, 0.35]) { ctx.moveTo(h * q, 6); ctx.lineTo(h * (q + 0.2), 14); ctx.moveTo(h * q, 6); ctx.lineTo(h * (q + 0.22), 1.5); }
+    ctx.stroke();
     ctx.restore();
   }
 }

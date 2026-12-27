@@ -1,29 +1,39 @@
 // Czy wszystko da się zebrać? Przeszukuje krainę prawdziwą fizyką gry, kotem BEZ umiejętności
 // (umiejętności tylko dodają możliwości, więc wynik dotyczy każdego kota). Stworki są pomijane.
-// node narzedzia/testy/osiagalnosc.js [numer krainy 1..6]   – bez numeru: wszystkie naraz, równolegle
+// node narzedzia/testy/osiagalnosc.js [numer poziomu 1..9]   – bez numeru: wszystkie poziomy, odcinkami, równolegle
 const only = +process.argv[2];
 if (!only) {
   const { spawn } = require('child_process');
-  let bad = 0;
-  for (let i = 1; i <= 6; i++) spawn(process.execPath, [__filename, i], { stdio: 'inherit' }).on('exit', c => { if (c) { bad = 1; process.exitCode = 1; } });
+  const { LEVELS } = require('./atrapa.js');
+  // każdy odcinek (od kamienia do kamienia) to osobne zadanie; naraz najwyżej połowa wątków procesora
+  const jobs = LEVELS.flatMap((l, i) => Array.from({ length: l.map.join('').split('R').length }, (_, k) => [i + 1, k + 1])
+    .flatMap(a => l.escape && a[1] === 2 ? [0, 0.5, 1, 1.5].map(f => [...a, f]) : [a]));   // ucieczka przez liście: w czterech chwilach ich cyklu
+  const n = Math.max(2, Math.min(8, require('os').cpus().length >> 1));
+  const next = () => { const a = jobs.shift(); if (a) spawn(process.execPath, [__filename, ...a], { stdio: 'inherit' }).on('exit', c => { if (c) process.exitCode = 1; next(); }); };
+  for (let k = 0; k < n; k++) next();
 } else {
-  const { G, Input, CATS, loadLevel, overlap, STEP, Crumble, Mover } = require('./atrapa.js');
+  const { G, Input, CATS, loadLevel, overlap, STEP, Crumble, Mover, Log, Leaf } = require('./atrapa.js');
   const li = only - 1;
   G.catIndex = 0; loadLevel(li);
   const L = G.level, c = G.cat, T = 32;
   c.def = { ...c.def, ability: null };
   c.animate = () => {};
-  const allMovers = L.platforms.filter(p => p instanceof Mover), still = L.platforms.filter(p => !(p instanceof Mover));
+  // liście, jak płyty, zależą tylko od czasu; kłody w każdej próbie startują wynurzone (toną w trakcie skoku)
+  const moves = p => p instanceof Mover || p instanceof Leaf;
+  const allMovers = L.platforms.filter(moves), still = L.platforms.filter(p => !moves(p));
+  const logs = L.platforms.filter(p => p instanceof Log);
   let movers = [];
   const crumbles = L.platforms.filter(p => p instanceof Crumble);
   const targets = [...G.treats.filter(t => !t.rotten).map(o => ({ o, s: 'T' })), ...G.golds.map(o => ({ o, s: 'Z' + (o.n + 1) }))];
   if (G.goldLitter) targets.push({ o: G.goldLitter, s: 'G' });
   const escape = !!G.goldLitter;
-  // czoło chmury w chwili t (bez pchania ekranu przez kota)
-  const front = [0]; if (escape) { let s = 0; for (let t = 0; t < 90; t += 0.1) { if (t > 1.4) s += 0.1 * c.phys.speed * (0.58 + 0.16 * Math.min(1, s / L.pxW)); front.push(s); } }
+  const odc = +process.argv[3] || 0, faza = +process.argv[4] || 0;   // dalsze parametry: tylko ten odcinek; chwila cyklu liści
+  const pts = [L.spawn, ...G.runes.map(r => r.spawn).sort((a, b) => a.x - b.x)];
+  // czoło chmury w chwili t, licząc od startu lub powrotu do kamienia (bez pchania ekranu przez kota)
+  const front = []; if (escape) { let s = odc > 1 ? Math.max(0, pts[odc - 1].x - 230) : 0; for (let t = 0; t < 90; t += 0.1) { if (t > (odc > 1 ? 1.1 : 1.4)) s += 0.1 * c.phys.speed * (L.def.poscig[0] + L.def.poscig[1] * Math.min(1, s / L.pxW)); front.push(s); } }
   const near = x => movers.some(m => Math.abs(x - m.x0 - m.mx / 2) < Math.abs(m.mx) / 2 + 260);
   const key = n => [Math.round(n.x / (escape ? 16 : 11)), Math.round(n.y / 8), Math.sign(Math.round(n.vx / 100)), near(n.x) ? Math.floor(n.t % movers[0].time / 0.8) : 0].join();
-  const setPlatforms = t => { for (const m of movers) { m.t = t; m.x = m.x0; m.update(0); m.dx = 0; m.prevY = m.y; } for (const k of crumbles) { k.shake = 0; k.gone = 0; } };
+  const setPlatforms = t => { for (const m of movers) { m.t = t + faza; m.x = m.x0; m.update(0); m.ridden = 0; m.dx = 0; m.prevY = m.y; } for (const k of crumbles) { k.shake = 0; k.gone = 0; } for (const k of logs) { k.deep = 0; k.ridden = 0; k.update(0); k.prevY = k.y; } };
   const acts = [];
   const cuts = L.winds.length ? [0.12, 0.3, 0.6, 1.4, 2.4] : [0.12, 0.3, 0.55];
   for (const d of [1, -1, 0]) {
@@ -32,12 +42,15 @@ if (!only) {
   }
   const wait = { d: 0, hold: 0, run: 0.6 };
   // Odcinki od kamienia do kamienia: z każdego trzeba dojść do następnego i zebrać wszystko po drodze.
-  // Ucieczka jest jednym odcinkiem, bo liczy się w niej łączny czas.
-  const pts = [L.spawn, ...(escape ? [] : G.runes.map(r => r.spawn))];
+  // W ucieczce kot po wpadce też wraca do kamienia, a chmura rusza z tyłu.
   let sims = 0;
   const t0 = Date.now(), stuck = [];
   // Najpierw bez ruchomych płyt (szybko); płyty – z fazą ruchu w stanie – tylko, gdy czegoś brakuje.
+  if (odc) targets.splice(0, targets.length, ...targets.filter(q => q.o.x >= (odc > 1 ? pts[odc - 1].x : 0) && q.o.x < (pts[odc] ? pts[odc].x : L.pxW)));
+  let far = 0; const done = [];
   pts.forEach((sp0, pi) => {
+  if (odc && pi !== odc - 1) return;
+  const t1 = Date.now();
   const next = pts[pi + 1], end = next ? next.x : L.pxW;
   const mine = targets.filter(q => q.o.x >= (pi ? sp0.x : 0) && q.o.x < end);
   let reached = !next;
@@ -50,9 +63,9 @@ if (!only) {
   for (let b = 0; b < Q.length; b++) for (let qi = 0; Q[b] && qi < Q[b].length; qi++) {
     const n = Q[b][qi], k = key(n);
     if (seen.has(k)) continue; seen.add(k);
-    if ((reached && mine.every(q => q.at !== undefined)) || Date.now() - t0 > 55000) { b = Q.length; break; }
+    if ((reached && mine.every(q => q.at !== undefined)) || Date.now() - t1 > 50000) { b = Q.length; break; }
     for (const a of movers.length ? [...acts, wait] : acts) {
-      c.x = n.x; c.y = n.y; c.vx = n.vx; c.vy = 0; c.onGround = true; c.ride = null; c.jumpBuf = 0; c.coyote = 0.1; c.launched = false;
+      c.x = n.x; c.y = n.y; c.vx = n.vx; c.vy = 0; c.onGround = true; c.ride = null; c.jumpBuf = 0; c.coyote = 0.1; c.launched = c.bouncy = false;
       setPlatforms(n.t); sims++;
       if (a.hold) { Input.pressed.jump = true; }
       let t = 0, dead = false;
@@ -62,14 +75,15 @@ if (!only) {
         Input.held.right = d > 0; Input.held.left = d < 0; Input.held.jump = t < a.hold;
         for (const p of L.platforms) p.update(STEP);
         c.update(STEP, L); Input.pressed.jump = false; t += STEP;
-        for (const sp of G.springs) if (c.vy > 0 && c.prevBottom <= sp.y + 8 && overlap(c, sp)) { c.y = sp.y - c.h; c.vy = -Math.sqrt(2 * c.phys.gravity * (c.phys.jumpTiles + 3) * T); c.launched = true; c.onGround = false; }
+        for (const sp of G.springs) if (c.vy > 0 && c.prevBottom <= sp.y + 8 && overlap(c, sp)) sp.launch(c);
         if (c.y > L.pxH || L.hazards.some(h => overlap(c.hurt, h))) { dead = true; break; }
         if (escape && c.cx < front[Math.min(front.length - 1, Math.floor((n.t + t) * 10))] + 14) { dead = true; break; }
         if (i % 3 === 0) for (const q of targets) if (q.at === undefined && overlap(c, q.o)) q.at = n.t + t;
         if (!a.run && c.onGround) break;
       }
       if (dead || !c.onGround) continue;
-      if (next && c.cx >= next.x - 6) reached = true;
+      far = Math.max(far, c.cx / T);
+      if (next && c.cx >= next.x - 6 && !reached) { reached = true; done[pi] = n.t + t; }
       if (c.cx > end + 260 || c.cx < sp0.x - 420) continue;
       const m = { x: c.x, y: c.y, vx: c.vx, t: n.t + t };
       if (!seen.has(key(m))) { const at = Math.floor(m.t * 10); while (Q.length <= at) Q.push([]); Q[at].push(m); }
@@ -79,7 +93,8 @@ if (!only) {
   if (!reached) stuck.push(pi + 1);
   });
   const miss = targets.filter(q => q.at === undefined);
-  const extra = escape ? ` | najszybciej do kuwety: ${(targets.find(q => q.s === 'G').at || 0).toFixed(1)} s, chmura dociera po ${(front.findIndex(s => s + 14 > G.goldLitter.x) / 10).toFixed(1)} s` : '';
-  console.log(`${miss.length || stuck.length ? 'BŁĄD' : 'OK  '} kraina ${only}: osiągalne ${targets.length - miss.length}/${targets.length}${miss.length ? ', brakuje ' + miss.map(q => q.s + '@kol' + Math.floor(q.o.x / T)).join(' ') : ''}${stuck.length ? ', nieprzechodnie odcinki: ' + stuck : ''}${extra} (${sims} prób, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  const goal = targets.find(q => q.s === 'G');
+  const extra = escape ? ` | czas odcinka ${((goal ? goal.at : done[odc - 1]) || 0).toFixed(1)} s` : '';
+  console.log(`${miss.length || stuck.length ? 'BŁĄD' : 'OK  '} poziom ${only}${odc ? '.' + odc : ''}${faza ? ' (+' + faza + ' s)' : ''}: osiągalne ${targets.length - miss.length}/${targets.length}${miss.length ? ', brakuje ' + miss.map(q => q.s + '@kol' + Math.floor(q.o.x / T)).join(' ') : ''}${stuck.length ? ', nieprzechodnie odcinki: ' + stuck : ''}${extra}${miss.length ? ', najdalej kol ' + far.toFixed(1) : ''} (${sims} prób, ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   process.exitCode = miss.length || stuck.length ? 1 : 0;
 }

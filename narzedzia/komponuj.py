@@ -82,6 +82,24 @@ SONGS = {
               ('B', 'smyczki:mel fiddle:mel whistle:mel+ trabki:mel3 rogi:kontra puzony:akcent chor pad staccato:ost kontrabas:bas sub taiko3 rock2 klaski kotly dzwony:blask gliss', 2)]),
 }
 
+# Poziomy 2–5 Zaczarowanego Lasu: ta sama melodia co 'las', inne tempo, tonacja i instrumenty.
+def odmiana(z, **zmiany): return {**SONGS[z], **zmiany}
+
+
+SONGS['las2'] = odmiana('las', tempo=282, key=57,       # Stare Korzenie: wolniej, głęboko, drewniany flet
+    form=[('A', 'burdon fletnia:mel harfa'), ('A', 'burdon fletnia:mel altowki:mel- lutnia:arp kontrabas:bas bodhran cieply:cicho'), ('B', 'smyczki:mel fletnia:mel wiolonczela:kontra pad kontrabas:bas sub taiko1 harfa gliss'),
+          ('A', 'klarnet:mel fagot:mel- harfa chorO:cicho kontrabas:bas'), ('B', 'smyczki:mel fletnia:mel altowki:mel- rogi:kontra chorO pad kontrabas:bas sub taiko2 bodhran lutnia:arp gliss')])
+SONGS['las3'] = odmiana('las', tempo=318, key=64,       # Jesienne Ruiny: ciepło, harfa i skrzypce, lekkie bębny
+    form=[('A', 'harfa skrzypce:mel cieply:cicho'), ('A', 'harfa skrzypce:mel klarnet:mel3 kontrabas:bas bodhran'), ('B', 'harfa fiddle:mel skrzypce:mel3 cieply:cicho kontrabas:bas bodhran klaski wiolonczela:kontra gliss'),
+          ('A', 'lutnia:arp akordeon:mel wiolonczela:kontra dzwonki:blask'), ('B', 'harfa smyczki:mel fiddle:mel flet:mel+ rogi:kontra pad kontrabas:bas bodhran klaski taiko1 gliss'), ('A', 'harfa skrzypce:mel wiolonczela:kontra cieply:cicho')])
+SONGS['las4'] = odmiana('las', tempo=300, key=59,       # Fioletowa Gęstwina: dzwoneczki, chór, magia
+    form=[('A', 'krysztal:echo celesta:mel chorO:cicho'), ('A', 'krysztal:echo celesta:mel+ glos:mel cieply:cicho kontrabas:bas bodhran'), ('B', 'harfa glos:mel celesta:mel+ chorO pad wiolonczela:kontra kontrabas:bas sub taiko1 dzwonki:blask gliss'),
+          ('A', 'pozytywka:mel+ krysztal:echo chorO:cicho'), ('B', 'krysztal:echo smyczki:mel glos:mel celesta:mel+ rogi:kontra chor pad kontrabas:bas sub taiko2 bodhran dzwonki:blask gliss')])
+SONGS['las5'] = odmiana('las', tempo=432, key=62,       # Ucieczka przez Noc: ta sama melodia w pędzie, mocne bębny
+    form=[('A', 'staccato:ost fiddle:mel taiko2 kontrabas:bas'), ('A', 'staccato:ost fiddle:mel whistle:mel rogi:kontra kontrabas:bas sub taiko2 rock2 klaski'), ('B', 'staccato:ost smyczki:mel fiddle:mel trabki:mel3 chor puzony:akcent kontrabas:bas sub taiko3 rock2 gliss'),
+          ('A', 'staccato:ost trabki:mel- fagot:mel- puzony:akcent kontrabas:bas taiko3 kotly'), ('B', 'staccato:ost smyczki:mel fiddle:mel whistle:mel+ rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 klaski gliss', 2),
+          ('A', 'staccato:ost gitara:ost smyczki:mel fiddle:mel trabki:mel3 chor puzony:akcent rogi:kontra kontrabas:bas sub taiko3 rock2 kotly', 2), ('B', 'staccato:ost gitara:ost smyczki:mel fiddle:mel whistle:mel+ trabki:mel3 chor pad puzony:akcent rogi:kontra kontrabas:bas sub taiko3 rock2 kotly gliss', 2)])
+
 
 class Song:
     def __init__(self, name):

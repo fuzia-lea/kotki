@@ -26,6 +26,11 @@ const Music = (() => {
     final: { bpm: 118, root: 60, scale: 'major', chords: [0, 3, 4, 0, 5, 3, 4, 0], lead: 'triangle', arp: 'sine',
       mel: '4 . 4 5 7 - 4 . 5 - 7 - 8 - 5 . 6 - 8 - 11 - 8 . 9 - - - . . . . 9 - 7 - 5 - 7 9 8 - 7 - 5 - . . 6 7 8 6 4 - 6 - 7 - - - . . . .' },
   };
+  // poziomy 2–5 Zaczarowanego Lasu: ta sama melodia w innym nastroju (tu tylko na wypadek braku plików)
+  Object.assign(TRACKS, {
+    las2: { ...TRACKS.las, bpm: 78, root: 50 }, las3: { ...TRACKS.las, bpm: 90, root: 57, lead: 'sine' },
+    las4: { ...TRACKS.las, bpm: 84, root: 52, lead: 'sine', arp: 'triangle' }, las5: { ...TRACKS.las, bpm: 164, polka: true, lead: 'square' },
+  });
   for (const k in TRACKS) TRACKS[k].mel = TRACKS[k].mel.split(' ');
 
   let on = store.get('kotek_muzyka', true) !== false;

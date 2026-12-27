@@ -32,7 +32,9 @@ const G = {
   menuSel: 0,
   pauseSel: 0,
   optSel: 0, optBack: 'menu', resetAsk: false,
-  mapSel: 0, mapX: 0, resultSel: 0, introPage: 0,
+  mapSel: 0, mapX: 0,            // poziom wybrany na ścieżce krainy
+  landSel: 0, landX: 0,          // kraina wybrana na mapie
+  resultSel: 0, introPage: 0,
   toasts: [],
   shake: 0, freeze: 0, iris: 1,
   score: 0,
@@ -70,8 +72,23 @@ function startLevel(i) {
 
 function openMap(sel) {
   G.mapSel = Math.max(0, Math.min(Save.data.unlocked, sel));
-  G.mapX = G.mapSel;
+  G.landSel = G.landX = LEVELS[G.mapSel].sekcja;
   setState('map');
+}
+// Ścieżka krainy z jej poziomami; kraina z jednym poziomem nie ma ścieżki – zostaje mapa.
+function openPath(sel) {
+  openMap(sel);
+  const list = levelsOf(G.landSel);
+  if (list.length < 2) return;
+  G.mapX = list.indexOf(G.mapSel);
+  setState('path');
+}
+// Po ukończeniu poziomu: następny poziom na ścieżce albo mapa, gdy zaczyna się nowa kraina.
+function goNext() {
+  const i = G.levelIndex;
+  if (i === LEVELS.length - 1) setState('end');
+  else if (lastInSection(i)) openMap(i + 1);
+  else openPath(i + 1);
 }
 
 function achieve(id) {
@@ -90,8 +107,9 @@ function loadLevel(i) {
   G.level = level;
   const land = level.index;
   G.land = land;
+  const sekcja = level.sekcja;
   G.score = 0;
-  G.cat = new Cat(CATS[G.catIndex], land);
+  G.cat = new Cat(CATS[G.catIndex], sekcja);
   G.cat.placeAt(level.spawn.x, level.spawn.y);
   G.checkpoint = { x: level.spawn.x, y: level.spawn.y };
   G.treats = [];
@@ -105,10 +123,11 @@ function loadLevel(i) {
     if (o.ch === 'T') G.treats.push(new Treat(o, false));
     else if (o.ch === 'X') G.treats.push(new Treat(o, true));
     else if (o.ch === 'K') G.litters.push(new Litter(o));
-    else if (o.ch === 'R') G.runes.push(new Rune(o, land));
-    else if (o.ch === 'M') G.enemies.push(new Mushroom(o, mushroomVariant(level, o), land));
+    else if (o.ch === 'R') G.runes.push(new Rune(o, sekcja));
+    else if (o.ch === 'M') G.enemies.push(new Mushroom(o, mushroomVariant(level, o), sekcja));
     else if (o.ch === 'W') G.enemies.push(new Wisp(o));
     else if (o.ch === 'S') G.springs.push(new Spring(o));
+    else if (o.ch === 'B') G.springs.push(new BounceCap(o));
     else if (o.ch === 'Z') G.golds.push(o);
     else if (o.ch === 'G') { G.goldLitter = new GoldLitter(o); G.litters.push(G.goldLitter); }
   }
@@ -234,7 +253,7 @@ function drawPieces(ctx) {
   }
 }
 
-const DUST_COLORS = ['#cdb48c', '#b7a6e6', '#d4c3bb', '#ffffff'];
+const DUST_COLORS = ['#cdb48c', '#b7a6e6', '#d4c3bb', '#ffffff', '#d8c8a8', '#a9d8c0', '#e8c878', '#d9b0e6', '#9adcec'];
 
 function burst(x, y, color, n = 12, speed = 120) {
   for (let i = 0; i < n; i++) {
@@ -339,11 +358,12 @@ function startGrow() {
   G.score += bonus;
   G.diarrhea = 0;
   G.growFrom = G.cat.scale;
-  G.growTo = CAT_SIZES[G.levelIndex + 1] || G.cat.scale * 1.3;
+  const last = lastInSection(G.levelIndex);            // kotek rośnie dopiero po całej krainie
+  G.growTo = last ? CAT_SIZES[G.level.sekcja + 1] || G.cat.scale * 1.3 : G.cat.scale;
   Music.setUrgent(false);
-  floatText(G.cat.cx, G.cat.y - 30, 'Mniam! Kotek rośnie!', '#ffe36b');
+  floatText(G.cat.cx, G.cat.y - 30, last ? 'Mniam! Kotek rośnie!' : 'Mniam! Komplet smaczków!', '#ffe36b');
   if (bonus) floatText(G.cat.cx, G.cat.y - 12, `Bonus za czas +${bonus}`, '#c9f59a');
-  Sfx.grow();
+  if (last) Sfx.grow(); else Sfx.gold();
   setState('grow');
 }
 
@@ -413,12 +433,10 @@ function updatePlay(dt) {
   // sprężynki: tylko skok z góry
   for (const sp of G.springs) {
     if (c.vy > 0 && c.prevBottom <= sp.y + 8 && overlap(c, sp)) {
-      c.y = sp.y - c.h;
-      c.vy = -Math.sqrt(2 * c.phys.gravity * (c.phys.jumpTiles + 3) * TILE);
-      c.launched = true; c.airDash = true; c.onGround = false;
+      sp.launch(c);
       c.sy = 1.22; c.syV = 0;
       sp.hit(); Sfx.spring();
-      burst(sp.x + sp.w / 2, sp.y, '#a6f4ff', 10, 110);
+      burst(sp.x + sp.w / 2, sp.y, sp instanceof BounceCap ? '#ffb8f0' : '#a6f4ff', 10, 110);
     }
   }
 
@@ -472,7 +490,7 @@ function updatePlay(dt) {
     }
   }
 
-  // meta Wielkiej Ucieczki
+  // meta ucieczki
   if (G.goldLitter && overlap(c, G.goldLitter)) {
     if (timeStopped()) resumeTime();
     G.litterT = 2.2;
@@ -530,7 +548,7 @@ function updatePlay(dt) {
   // przepaść
   if (c.y > level.pxH + 40) { fail('Ojej!'); return; }
 
-  // Wielka Ucieczka: ekran sam jedzie w prawo, z lewej goni zielona chmura (w zatrzymanym czasie stoi)
+  // Ucieczka: ekran sam jedzie w prawo, z lewej goni zielona chmura (w zatrzymanym czasie stoi)
   if (LEVELS[G.levelIndex].escape) {
     if (G.scrollWait > 0) G.scrollWait -= wdt;
     else G.scroll += escapeSpeed() * wdt;
@@ -549,17 +567,16 @@ function updatePlay(dt) {
   }
 }
 
-// Chmura przyspiesza wraz z drogą: 58% → 74% prędkości kota.
+// Chmura przyspiesza wraz z drogą; poscig = [początek, przyrost] jako część prędkości kota.
 function escapeSpeed() {
-  return G.cat.phys.speed * (0.58 + 0.16 * Math.min(1, G.scroll / G.level.pxW));
+  const [od, plus] = LEVELS[G.levelIndex].poscig;
+  return G.cat.phys.speed * (od + plus * Math.min(1, G.scroll / G.level.pxW));
 }
 
 function finishEscape() {
-  const L = LEVELS[G.levelIndex];
-  G.score += 200 + Math.max(0, Math.round((L.par - G.levelTime) * 5));
-  completeLevel();
+  G.score += 200;
+  startGrow();                                         // bonus za czas, wzrost i wynik jak w innych poziomach
   Sfx.win();
-  setState('end');
 }
 
 function updateCamera(dt, snap) {
@@ -663,15 +680,37 @@ function update(dt) {
       break;
 
     case 'map': {
-      const max = Save.data.unlocked;
-      G.mapX += (G.mapSel - G.mapX) * Math.min(1, dt * 9);
-      if (P.left && G.mapSel > 0) { G.mapSel--; Sfx.select(); }
-      if (P.right && G.mapSel < max) { G.mapSel++; Sfx.select(); }
+      const max = LEVELS[Save.data.unlocked].sekcja;
+      G.landX += (G.landSel - G.landX) * Math.min(1, dt * 9);
+      if (P.left && G.landSel > 0) { G.landSel--; Sfx.select(); }
+      if (P.right && G.landSel < max) { G.landSel++; Sfx.select(); }
       if (P.quit || (P.pause && G.stateT > 0.1)) { setState('menu'); break; }
       let go = P.confirm && G.stateT > 0.15;
       for (const tap of Input.taps) {
-        const i = mapHit(tap);
-        if (i >= 0 && i <= max) { if (i === G.mapSel) go = true; else { G.mapSel = i; Sfx.select(); } }
+        const i = mapHit(tap, SECTIONS.length);
+        if (i >= 0 && i <= max) { if (i === G.landSel) go = true; else { G.landSel = i; Sfx.select(); } }
+      }
+      if (go) {
+        Sfx.select();
+        const list = levelsOf(G.landSel);                  // kotek staje przy najdalszym odblokowanym poziomie
+        if (list.length > 1) openPath(LEVELS[G.mapSel].sekcja === G.landSel ? G.mapSel : Math.min(Save.data.unlocked, list[list.length - 1]));
+        else startLevel(list[0]);
+      }
+      break;
+    }
+
+    case 'path': {
+      const list = levelsOf(G.landSel), cur = list.indexOf(G.mapSel);
+      const pick = n => { if (n >= 0 && n < list.length && list[n] <= Save.data.unlocked) { G.mapSel = list[n]; Sfx.select(); } };
+      G.mapX += (cur - G.mapX) * Math.min(1, dt * 9);
+      if (P.left) pick(cur - 1);
+      if (P.right) pick(cur + 1);
+      if (P.quit || (P.pause && G.stateT > 0.1)) { Sfx.select(); setState('map'); break; }
+      let go = P.confirm && G.stateT > 0.15;
+      for (const tap of Input.taps) {
+        const n = mapHit(tap, list.length);
+        if (n < 0) continue;
+        if (list[n] === G.mapSel) go = true; else pick(n);
       }
       if (go) { Sfx.select(); startLevel(G.mapSel); }
       break;
@@ -698,7 +737,7 @@ function update(dt) {
       if (choice === 0) setState('play');
       else if (choice === 1) { Sfx.select(); startLevel(G.levelIndex); }
       else if (choice === 2) { Sfx.select(); openOptions('pause'); }
-      else if (choice === 3) openMap(G.levelIndex);
+      else if (choice === 3) openPath(G.levelIndex);
       break;
     }
 
@@ -706,12 +745,12 @@ function update(dt) {
       const c = G.cat;
       const k = Math.min(1, G.stateT / 1.3);
       const ease = 1 - Math.pow(1 - k, 3);
-      const wobble = Math.sin(G.stateT * 22) * 0.06 * (1 - k);
+      const wobble = G.growTo === G.growFrom ? 0 : Math.sin(G.stateT * 22) * 0.06 * (1 - k);
       c.setScale(G.growFrom + (G.growTo - G.growFrom) * ease + wobble);
       if (Math.random() < 0.5) burst(c.cx + (Math.random() - 0.5) * c.w, c.y + Math.random() * c.h, '#ffe9a8', 1, 60);
       updateEffects(dt);
       updateCamera(dt);
-      if (G.stateT > 2.4) {
+      if (G.stateT > (G.growTo === G.growFrom ? 1.5 : 2.4)) {
         completeLevel();
         G.resultSel = 0;
         setState('result');
@@ -732,9 +771,9 @@ function update(dt) {
         const i = resultHit(tap);
         if (i >= 0) { G.resultSel = i; go = true; }
       }
-      if (P.pause || P.quit) openMap(G.levelIndex + 1);
+      if (P.pause || P.quit) goNext();
       else if (go && G.resultSel === 1) startLevel(G.levelIndex);
-      else if (go) openMap(G.levelIndex + 1);
+      else if (go) goNext();
       break;
     }
 
@@ -807,6 +846,8 @@ function renderWorld() {
   }
 
   const c = G.cat;
+  // czarna Fuzia na ciemnym tle: delikatna poświata, żeby było ją widać
+  if (c.def.id === 'fuzia' && THEMES[G.land].ciemno && G.poofT <= 0 && !G.wave) glow(ctx, c.cx, c.bottom - c.S * 0.45, c.S * 0.95, '205,190,255', THEMES[G.land].ciemno);
   for (const q of c.trail) {                       // smuga zrywu albo powidoki Fuzi
     ctx.globalAlpha = q.m ? q.life * 1.3 : q.life * 2;
     drawCat(ctx, c.def, q.x, q.y, c.S, q.f, q.pose || 'jump', c.anim, q.m || null);
@@ -871,6 +912,7 @@ function render() {
     case 'options': if (G.optBack === 'pause') renderWorld(); drawOptions(ctx, G.t, G.optSel, G.optBack); break;
     case 'intro': drawIntro(ctx, G.t, G.stateT, G.introPage, CATS[G.catIndex]); break;
     case 'map': drawMap(ctx, G); break;
+    case 'path': drawPath(ctx, G); break;
     case 'result': renderWorld(); drawResult(ctx, G); break;
     case 'select': drawSelect(ctx, G.t, G.catIndex); break;
     case 'card': drawCard(ctx, G.t, G.levelIndex, CATS[G.catIndex]); break;
@@ -952,6 +994,8 @@ function frame(now) {
     setState('end');
   } else if (location.hash.includes('mapa')) {
     openMap(Save.data.unlocked);
+  } else if (location.hash.includes('sciezka')) {
+    openPath(Math.min(4, Save.data.unlocked));
   } else if (location.hash.includes('wynik')) {
     loadLevel(0);
     G.result = { mask: 5, time: 82, fails: 0, score: 240, old: 0 };

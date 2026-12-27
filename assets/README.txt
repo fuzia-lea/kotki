@@ -119,6 +119,13 @@ Z ilustracji z ziemią na dole (np. las-tło.jpg) skrypt robi tło + kafelki zie
   python narzedzia/tlo_krainy.py "assets/oryginaly/las-tło.jpg" --kraina 1 --trawa 356 --kamienie 390 --koniec 446
 --trawa = wiersz, gdzie zaczyna się powierzchnia trawy; --kamienie = koniec pasa trawy;
 --koniec = ostatni sensowny wiersz kamieni. Wynik: bg1.png, tile1_top.png, tile1.png.
+Zaczarowany Las – 5 poziomów (zestawy 1, 6, 7, 8, 9; las-tło.jpg to poprzednia wersja):
+  python narzedzia/tlo_krainy.py "assets/oryginaly/Zaczarowany las i ruiny wśród mgieł.png" --kraina 1 --trawa 750 --kamienie 812 --koniec 936 --przejscie 90 --obetnij 2 --fredzle-kolor
+  python narzedzia/tlo_krainy.py "assets/oryginaly/las_zielono_turkusowy.png" --kraina 6 --trawa 390 --kamienie 420 --koniec 462 --przejscie 45 --obetnij 3 --fredzle-kolor
+  python narzedzia/tlo_krainy.py "assets/oryginaly/las_jesienny.png" --kraina 7 --trawa 373 --kamienie 403 --koniec 462 --przejscie 45 --obetnij 3 --fredzle-kolor
+  python narzedzia/tlo_krainy.py "assets/oryginaly/las_fioletowy.png" --kraina 8 --trawa 390 --kamienie 420 --koniec 462 --przejscie 45 --obetnij 3 --fredzle-kolor
+  python narzedzia/tlo_krainy.py "assets/oryginaly/las_blekitny.png" --kraina 9 --trawa 373 --kamienie 403 --koniec 462 --przejscie 45 --obetnij 3 --fredzle-kolor
+  (--fredzle-kolor = trawa w dowolnym kolorze, --obetnij usuwa jasną linię na skraju)
 Jaskinia (duży obrazek, duże kamienie, brzegi nie pasują – stąd --kafelek i --lustro):
   python narzedzia/tlo_krainy.py "assets/oryginaly/Magiczna jaskinia kryształów z lśniącą rzeką.png" --kraina 2 --trawa 786 --kafelek 64 --kamienie 850 --koniec 941 --lustro --stonuj 0.65 0.8
   (--stonuj NASYCENIE JASNOSC przygasza samo tło; 1 1 = oryginalne kolory)

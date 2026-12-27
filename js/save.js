@@ -10,25 +10,30 @@ const store = {
 };
 
 const ACHIEVEMENTS = [
-  { id: 'mniam',    icon: '🐟', name: 'Mniam!',              desc: 'Ukończ pierwszą krainę.' },
-  { id: 'lapki',    icon: '🐾', name: 'Czyste łapki',        desc: 'Ukończ krainę bez żadnej wpadki.' },
+  { id: 'mniam',    icon: '🐟', name: 'Mniam!',              desc: 'Ukończ pierwszy poziom.' },
+  { id: 'lapki',    icon: '🐾', name: 'Czyste łapki',        desc: 'Ukończ poziom bez żadnej wpadki.' },
   { id: 'sekunda',  icon: '⏱', name: 'Ostatnia sekunda',    desc: 'Wskocz do kuwety, gdy została niecała sekunda.' },
   { id: 'plum',     icon: '💩', name: 'Plum!',               desc: 'Nie zdąż do kuwety. Zdarza się najlepszym.' },
   { id: 'kolysanka', icon: '💤', name: 'Kołysanka',          desc: 'Uśpij razem 15 stworków.' },
   { id: 'hopsa',    icon: '🦘', name: 'Hopsa, hopsa',        desc: 'Uśpij dwa stworki bez dotykania ziemi.' },
-  { id: 'strzala',  icon: '⚡', name: 'Kot jak strzała',     desc: 'Zdobądź gwiazdkę za czas w trzech krainach.' },
+  { id: 'strzala',  icon: '⚡', name: 'Kot jak strzała',     desc: 'Zdobądź gwiazdkę za czas na trzech poziomach.' },
   { id: 'drzemka',  icon: '🌙', name: 'Koci obowiązek',      desc: 'Posiedź w bezruchu przez 10 sekund.' },
-  { id: 'rodzina',  icon: '🐈', name: 'Kocia rodzina',       desc: 'Ukończ dowolną krainę każdym z trzech kotów.' },
+  { id: 'rodzina',  icon: '🐈', name: 'Kocia rodzina',       desc: 'Ukończ dowolny poziom każdym z trzech kotów.' },
   { id: 'polow',    icon: '✨', name: 'Złoty połów',         desc: 'Znajdź wszystkie złote rybki.' },
   { id: 'gwiazdy',  icon: '⭐', name: 'Gwiazdozbiór',        desc: 'Zdobądź wszystkie gwiazdki.' },
-  { id: 'ulga',     icon: '👑', name: 'Wielka Ulga',         desc: 'Dobiegnij do Złotej Kuwety.' },
+  { id: 'ulga',     icon: '👑', name: 'Wielka Ulga',         desc: 'Ucieknij chmurze do Złotej Kuwety.' },
 ];
 
 const GOLD_PER_LAND = 3;
 
+// Numery poziomów należących do sekcji (krainy) s.
+const levelsOf = s => LEVELS.map((l, i) => (l.sekcja === s ? i : -1)).filter(i => i >= 0);
+const lastInSection = i => !LEVELS[i + 1] || LEVELS[i + 1].sekcja !== LEVELS[i].sekcja;
+
 const Save = (() => {
   const KEY = 'kotek_postep';
-  const fresh = () => ({ unlocked: 0, stars: [], best: [], gold: [], ach: {}, stomps: 0, cats: {}, intro: false, shake: true });
+  const VER = 2;                              // 2 = krainy podzielone na poziomy
+  const fresh = () => ({ v: VER, unlocked: 0, stars: [], best: [], gold: [], ach: {}, stomps: 0, cats: {}, intro: false, shake: true });
   let d = fresh();
 
   // Odczyt odporny na uszkodzony lub stary zapis: przyjmujemy tylko pola właściwego typu.
@@ -36,6 +41,15 @@ const Save = (() => {
     const raw = store.get(KEY, null);
     d = fresh();
     if (!raw || typeof raw !== 'object') return;
+    if (raw.v !== VER) {                      // zapis sprzed podziału: 5 krain po jednym poziomie
+      const at = [0, 1, 2, 3, 4].map(s => LEVELS.findIndex(l => l.sekcja === s));
+      for (const k of ['stars', 'gold', 'best']) {
+        const old = Array.isArray(raw[k]) ? raw[k] : [], now = [];
+        at.forEach((to, from) => { if (from < old.length) now[to] = old[from]; });
+        raw[k] = Array.from(now, v => v || 0);
+      }
+      raw.unlocked = at[Math.max(0, Math.min(4, raw.unlocked | 0))];
+    }
     const nums = a => (Array.isArray(a) ? a.slice(0, LEVELS.length).map(v => Math.max(0, v | 0)) : []);
     d.unlocked = Math.max(0, Math.min(LEVELS.length - 1, raw.unlocked | 0));
     d.stars = nums(raw.stars).map(v => v & 7);
@@ -64,6 +78,8 @@ const Save = (() => {
     maxGold: () => LEVELS.filter(l => !l.escape).length * GOLD_PER_LAND,
     allGold() { return this.totalGold() >= this.maxGold(); },
     totalScore: () => sum(d.best),
+    // sumy dla całej sekcji (krainy)
+    sekcjaStars: s => sum(levelsOf(s).map(i => bits(d.stars[i] || 0))),
     addGold(i, n) { d.gold[i] = (d.gold[i] || 0) | (1 << n); flush(); },
     // Zapis ukończonej krainy; mask: 1 = ukończona, 2 = czas, 4 = bez wpadek.
     finish(i, mask, score, catId) {

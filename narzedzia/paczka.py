@@ -35,7 +35,7 @@ for name in re.findall(r"'(\w+)'", files):
         shutil.copy(png, OUT / 'assets')
 
 # własna muzyka: assets/muzyka/<utwór>.mp3|ogg + autorzy.txt (dopisywani do CZYTAJ.txt)
-TRACKS = ['menu', 'las', 'jaskinie', 'ruiny', 'chmury', 'zachod', 'ucieczka', 'final']
+TRACKS = ['menu', *dict.fromkeys(re.findall(r'muzyka: "(\w+)"', (ROOT / 'js' / 'levels.js').read_text(encoding='utf-8'))), 'final']   # tylko używane
 MUSIC = ROOT / 'assets' / 'muzyka'
 songs = []
 for t in TRACKS:

@@ -75,7 +75,7 @@ class Cat {
     this.x = cx - this.w / 2;
     this.y = bottom - this.h;
     this.vx = 0; this.vy = 0;
-    this.ride = null; this.dashT = 0; this.gliding = false; this.launched = false;
+    this.ride = null; this.dashT = 0; this.gliding = false; this.launched = false; this.bouncy = false;
     this.trail.length = 0;
   }
 
@@ -145,8 +145,10 @@ class Cat {
       Sfx.jump();
     }
     if (this.vy >= 0) this.launched = false;
-    // Krótkie naciśnięcie = niższy skok.
-    if (!Input.held.jump && !this.launched && this.vy < -p.jumpV * 0.45) this.vy = -p.jumpV * 0.45;
+    if (this.vy >= 0) this.bouncy = false;
+    // Krótkie naciśnięcie = niższy skok (na trampolinie: niższe odbicie).
+    const cut = p.jumpV * (this.bouncy ? 0.8 : 0.45);
+    if (!Input.held.jump && !this.launched && this.vy < -cut) this.vy = -cut;
 
     if (this.dashT <= 0) this.vy = Math.min(this.vy + p.gravity * dt, 900);
     // szybowanie (Kłaczek)
@@ -750,6 +752,7 @@ const RUNE_COLORS = [
   '255,122,46',   // 3. Ruiny Zamku – pomarańczowy
   '255,95,208',   // 4. Zamek w Chmurach – różowo-magentowy
   '110,190,255',  // 5. Kraina Zachodzącego Słońca – błękitny jak świecące roślinki
+  '255,207,58', '255,207,58', '255,207,58', '255,207,58',   // zestawy grafik 6–9: poziomy 2–5 Zaczarowanego Lasu
 ];
 function runeColorHex(land) {
   return '#' + RUNE_COLORS[land].split(',').map(v => (+v).toString(16).padStart(2, '0')).join('');
@@ -1077,6 +1080,33 @@ function vineSprite(img, n) {
 
 // Bagno (puddle.png) na grupę n pól: maź na dole, opary nad nią falują poziomymi paskami.
 const SWAMP_POOL_TOP = 0.61;   // gdzie w obrazku kończą się opary, a zaczyna tafla (wypisuje narzedzia/bagno.py)
+// Rozlewisko (ponad 4 pola, z kłodami): tafla od brzegu do brzegu, a nad nią opary z grafiki bagna.
+function drawWideSwamp(ctx, img, x, y, n, t, seed) {
+  const w = n * TILE, top = y + 20;
+  const wave = q => top + Math.sin(q * 0.055 + t * 1.6 + seed) * 1.4 + Math.sin(q * 0.13 - t * 1.1) * 0.8;
+  const poolY = img.height * SWAMP_POOL_TOP;
+  ctx.imageSmoothingEnabled = true;
+  for (let i = 0; i * 3 < n - 1; i++) {                    // opary
+    const px = x + i * 96 + 6;
+    ctx.globalAlpha = 0.45 + 0.2 * Math.sin(t * 1.3 + i * 2);
+    ctx.drawImage(img, 0, 0, img.width, poolY, px + Math.sin(t * 1.5 + i) * 2, top - 24, 86, 27);
+  }
+  ctx.globalAlpha = 1;
+  const g = ctx.createLinearGradient(0, top, 0, y + TILE + 20);   // w głębi maź miesza się z dnem
+  g.addColorStop(0, '#b4e02c'); g.addColorStop(0.25, '#6fae1c'); g.addColorStop(0.55, 'rgba(52,104,20,0.9)'); g.addColorStop(1, 'rgba(30,60,14,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(x, y + TILE + 20);
+  for (let q = 0; q <= w; q += 8) ctx.lineTo(x + q, wave(q));
+  ctx.lineTo(x + w, y + TILE + 20); ctx.fill();
+  ctx.strokeStyle = 'rgba(236,255,150,0.8)'; ctx.lineWidth = 1.4;
+  ctx.beginPath(); for (let q = 0; q <= w; q += 8) q ? ctx.lineTo(x + q, wave(q)) : ctx.moveTo(x, wave(0)); ctx.stroke();
+  for (let i = 0; i < n * 2; i++) {                        // pęcherzyki
+    const p = (t * 0.5 + i * 0.37 + seed * 0.13) % 1, bx = x + ((i * 0.618 + seed * 0.3) % 1) * w;
+    ctx.fillStyle = `rgba(220,255,120,${0.85 * (1 - p)})`;
+    ctx.beginPath(); ctx.arc(bx, top + 5 - p * 12, 1 + p * 1.8, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
 function drawSwamp(ctx, img, x, y, n, t, seed) {
   const w = n * TILE + 14;                   // brzegi mazi lekko poza polem
   const h = w * img.height / img.width * 1.15;
@@ -1131,7 +1161,7 @@ function drawHazard(ctx, hz, t) {
     return;
   }
   if (img && hz.kind === 'puddle') {
-    if (hz.head === hz) drawSwamp(ctx, img, x, y, hz.runLen, t, hz.c);
+    if (hz.head === hz) (hz.runLen > 4 ? drawWideSwamp : drawSwamp)(ctx, img, x, y, hz.runLen, t, hz.c);
     return;
   }
   if (img) { ctx.drawImage(img, x, y, TILE, TILE); return; }

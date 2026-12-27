@@ -43,6 +43,10 @@ ap.add_argument('--wytnij', type=int, nargs=2, metavar=('X0', 'X1'),
                 help='tło tylko z kolumn X0..X1 (np. żeby pominąć elementy przy brzegach)')
 ap.add_argument('--przejscie', type=int, default=0,
                 help='połącz lewą i prawą krawędź tła płynnym przejściem na tylu pikselach')
+ap.add_argument('--obetnij', type=int, default=0,
+                help='ile pikseli uciąć z góry i z boków (np. jasna linia na skraju obrazka)')
+ap.add_argument('--fredzle-kolor', dest='fredzle_kolor', action='store_true',
+                help='frędzle trawy w dowolnym kolorze: rozpoznawane po różnicy między trawą a kamieniami')
 ap.add_argument('--chmury', action='store_true',
                 help='ziemia z chmur: puszysty wierzch (jasne chmury oddzielone od tła), '
                      'puszysty spód zamiast frędzli, bez ciemnych linii między rzędami')
@@ -64,6 +68,8 @@ args = ap.parse_args()
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 img = Image.open(args.src).convert('RGB')
+if args.obetnij:
+    img = img.crop((args.obetnij, 0, img.width - args.obetnij, img.height))
 W, H = img.size
 a = np.asarray(img).astype(np.float32)
 L = args.kraina
@@ -85,7 +91,7 @@ def seamless_y(arr, overlap):
 
 
 # ---------------- 1) tło: wszystko nad powierzchnią trawy (z małym zapasem na krzaki)
-bg = img.crop((0, 0, W, args.trawa))
+bg = img.crop((0, args.obetnij, W, args.trawa))
 if args.wytnij:
     bg = bg.crop((args.wytnij[0], 0, args.wytnij[1], args.trawa))
 if args.przejscie:
@@ -161,7 +167,7 @@ if args.lustro:
         poly = [(float(p.split(',')[0]) - x_off, float(p.split(',')[1])) for p in args.usun.split()]
         mirror_src = erase_to_sky(bg, poly)               # w kopii: obiekt znika całkiem
         bg = erase_to_sky(bg, poly, edge_only=True)       # w oryginale: tylko końcówka przy osi
-    both = Image.new('RGB', (bg.width * 2, args.trawa))
+    both = Image.new('RGB', (bg.width * 2, bg.height))
     both.paste(bg, (0, 0))
     both.paste(mirror_src.transpose(Image.FLIP_LEFT_RIGHT), (bg.width, 0))
     bg = both
@@ -171,6 +177,16 @@ if args.stonuj:
     bg = ImageEnhance.Brightness(bg).enhance(args.stonuj[1])
 bg.save(os.path.join(root, f'bg{L}.png'), optimize=True)
 print(f'tło: bg{L}.png {bg.size}')
+
+def grass_score(px):
+    """0 = kamień, 1 = trawa: prosta (LDA) między kolorem spodu trawy a kolorem kamieni."""
+    gh = args.kafelek or (args.kamienie - args.trawa)
+    A = a[args.trawa + gh // 2:args.trawa + gh * 3 // 4].reshape(-1, 3)
+    B = a[args.kamienie + (args.koniec - args.kamienie) // 2:args.koniec].reshape(-1, 3)
+    axis = np.linalg.solve(np.cov(A.T) + np.cov(B.T) + np.eye(3) * 4, A.mean(0) - B.mean(0))
+    lo, hi = B.mean(0) @ axis, A.mean(0) @ axis
+    return np.clip(((px @ axis - lo) / (hi - lo) - 0.2) / 0.25, 0, 1)
+
 
 # ---------------- 2) wierzch ziemi: pas trawy + frędzle (frędzle tylko tam, gdzie są zielone)
 grass_h = args.kafelek or (args.kamienie - args.trawa)  # ile wierszy źródła = 1 kafelek wierzchu
@@ -194,6 +210,20 @@ if args.chmury:
     depth = fh * (0.35 + 0.65 * np.abs(np.sin(np.pi * xs / per)) ** 0.6)
     rows = np.arange(fh)[:, None]
     alpha[grass_h:] = np.clip((depth[None, :] - rows) / 2.5, 0, 1)
+elif args.fredzle_kolor:
+    from scipy import ndimage
+    grassy = grass_score(top)
+    solid = grassy > 0.5
+    solid[:grass_h] = True
+    lab, _ = ndimage.label(solid)                         # tylko frędzle połączone z trawą
+    drip = ndimage.gaussian_filter((lab == lab[0, 0]).astype(np.float32), 0.6)[grass_h:]
+    alpha[grass_h:] = drip * np.clip((drip.shape[0] - np.arange(drip.shape[0])) / (drip.shape[0] * 0.4), 0, 1)[:, None]
+    # resztki kwiatków uciętych górną krawędzią: zastąp kolorem trawy z tego samego wiersza
+    k = grass_h * 2 // 5
+    med = np.median(top[:k], axis=1, keepdims=True)
+    off = ndimage.binary_dilation(np.abs(top[:k] - med).max(2) > 42, iterations=2).astype(np.float32)
+    off = ndimage.gaussian_filter(off, 1.0)[..., None]
+    top[:k] = top[:k] * (1 - off) + med * off
 else:
     green = np.clip((g - np.maximum(r, b) * 0.85 - 18) / 30, 0, 1)   # jak bardzo piksel jest „trawiasty”
     alpha[grass_h:] = green[grass_h:]                                # pod pasem trawy zostają tylko frędzle
@@ -212,6 +242,10 @@ else:
     band_h = args.koniec - st_y0                      # wysokość pasa kamieni w źródle = 1 kafelek
 ovy = band_h // 3 if args.chmury and st_y0 + band_h + band_h // 3 <= H else 0
 stone = a[st_y0:st_y0 + band_h + ovy].copy()
+if args.fredzle_kolor:                                # frędzle nie mogą wisieć w każdym rzędzie kamieni
+    from scipy import ndimage
+    g_ = ndimage.gaussian_filter(ndimage.grey_dilation(grass_score(stone), size=(3, 3)), 0.8)[..., None]
+    stone = stone * (1 - g_) + np.percentile(stone.reshape(-1, 3), 12, axis=0) * g_
 # źródło ciemnieje ku dołowi – wyrównaj jasność wierszy do średniej
 row_mean = stone.mean(axis=(1, 2), keepdims=True)
 stone = stone * (stone.mean() / np.maximum(row_mean, 1))

@@ -2,12 +2,12 @@ WŁASNA MUZYKA
 Wrzuć tu pliki MP3 (albo OGG) o tych nazwach. Czego nie ma, to gra zagra melodią z kodu.
 
   menu.mp3       menu i mapa krain
-  las.mp3        Zaczarowany Las
+  las.mp3        Zaczarowany Las, poziom 1 (las2–las5.mp3 = poziomy 2–5)
   jaskinie.mp3   Kryształowe Jaskinie
   ruiny.mp3      Ruiny Zamku
   chmury.mp3     Zamek w Chmurach
   zachod.mp3     Kraina Zachodzącego Słońca
-  ucieczka.mp3   Wielka Ucieczka
+  ucieczka.mp3   na razie nieużywany – czeka na końcowego bossa
   final.mp3      zakończenie
 
 Utwory grają w pętli. Wystarczy 1–2 minuty, MP3 128 kb/s.

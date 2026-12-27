@@ -1,16 +1,18 @@
 // Symulacja rozgrywki w Node: node narzedzia/testy/symulacja.js
 const assert = require('assert');
-const { G, update, render, Input, LEVELS, loadLevel, setState, CATS, Save, STEP, step, storage } = require('./atrapa.js');
+const { G, update, render, Input, LEVELS, loadLevel, setState, CATS, Save, STEP, step, storage, lastInSection, Music } = require('./atrapa.js');
 const ok = m => console.log('OK  ' + m);
 
 // 1) Render wszystkich ekranów bez wyjątków
-for (const s of ['menu', 'select', 'help', 'badges', 'options', 'map', 'intro']) { setState(s); step(10); render(); }
+for (const s of ['menu', 'select', 'help', 'badges', 'options', 'map', 'path', 'intro']) { setState(s); step(10); render(); }
 G.catIndex = 1; loadLevel(0); setState('card'); render();
 setState('play'); step(10); render();
 setState('pause'); render();
 for (let i = 0; i < LEVELS.length; i++) { loadLevel(i); setState('play'); step(30); assert.equal(G.state, 'play'); render(); }
 setState('end'); step(5); render();
-ok('wszystkie ekrany i krainy się rysują');
+for (const l of LEVELS) assert(Music.TRACKS[l.muzyka], 'utwór ' + l.muzyka);
+assert.deepEqual([...LEVELS.slice(0, 5).map(l => l.muzyka)], ['las', 'las2', 'las3', 'las4', 'las5']);
+ok('wszystkie ekrany i krainy się rysują, każdy poziom ma muzykę');
 
 // 2) Bot: idzie w prawo, skacze przed przepaścią/ścianą/przeszkodą, zbiera smaczki.
 function botRun(li, maxSec = 120) {
@@ -120,12 +122,12 @@ loadLevel(0); setState('play'); G.enemies.length = 0; stopNow();
 const th = G.level.hazards.find(q => q.kind === 'thorns'); G.cat.placeAt(th.x + th.w / 2, 12 * 32); step(2);
 assert(G.fails === 1 && G.cat.timeT === 0); step(100); assert.equal(G.cat.timeCd, 0); stopNow();
 // ruchome płyty, kruszące się kamienie, wiatr i zielona chmura
-loadLevel(2); setState('play'); const pm = G.level.platforms.find(p => p.mx); G.cat.placeAt(pm.x + pm.w / 2, pm.y - 6); step(30);
+loadLevel(6); setState('play'); const pm = G.level.platforms.find(p => p.mx); G.cat.placeAt(pm.x + pm.w / 2, pm.y - 6); step(30);
 stopNow(); const px = pm.x; step(120); assert(pm.x === px && G.cat.onGround, 'płyta stoi'); step(420); assert(pm.x !== px);
-loadLevel(1); setState('play'); G.enemies.length = 0; const kr = G.level.platforms.find(p => 'shake' in p);
+loadLevel(5); setState('play'); G.enemies.length = 0; const kr = G.level.platforms.find(p => 'shake' in p);
 G.cat.placeAt(kr.x + kr.w / 2, kr.y - 6); step(1); stopNow(); step(240); assert(G.cat.onGround && !kr.gone, 'kamienie się nie kruszą');
-loadLevel(3); setState('play'); const wi = G.level.winds[0]; G.cat.placeAt(wi.x + wi.w / 2, 11 * 32); step(1); stopNow(); assert(!G.cat.windy);
-loadLevel(5); setState('play'); G.enemies.length = 0; step(240); const sc = G.scroll; stopNow(); const sc1 = G.scroll; step(200);
+loadLevel(7); setState('play'); const wi = G.level.winds[0]; G.cat.placeAt(wi.x + wi.w / 2, 11 * 32); step(1); stopNow(); assert(!G.cat.windy);
+loadLevel(4); setState('play'); G.enemies.length = 0; step(240); const sc = G.scroll; stopNow(); const sc1 = G.scroll; step(200);
 assert(sc > 0 && G.scroll === sc1, 'chmura stoi'); render(); step(380); assert(G.scroll > sc1);
 // zjedzenie ostatniego smaczka w zatrzymanym czasie kończy krainę normalnie
 loadLevel(0); setState('play'); G.enemies.length = 0; stopNow(); G.collected = LEVELS[0].required - 1;
@@ -134,20 +136,36 @@ assert(G.state === 'grow' && G.cat.timeT === 0); step(240); assert.equal(G.wave,
 ok('czas Fuzi: stoją stworki, sraczka, płyty, kamienie, wiatr i chmura; ciernie kłują; moc wraca po 8 s');
 
 // 5) Elementy krain
-G.catIndex = 0; loadLevel(1); setState('play'); G.enemies.length = 0;
+G.catIndex = 0; loadLevel(5); setState('play'); G.enemies.length = 0;
 const cr = G.level.platforms.find(p => 'shake' in p);
 G.cat.placeAt(cr.x + cr.w / 2, cr.y - 6); step(30); assert(G.cat.onGround && cr.shake > 0);
 step(70); assert(cr.gone > 0 && !G.cat.onGround); step(400); assert(cr.gone === 0);
-loadLevel(2); setState('play');
+loadLevel(6); setState('play');
 const mv = G.level.platforms.find(p => p.mx);
 G.cat.placeAt(mv.x + mv.w / 2, mv.y - 6); step(20); const rel = G.cat.cx - mv.x; step(300);
 assert(G.cat.onGround && Math.abs(G.cat.cx - mv.x - rel) < 1.5, 'płyta niesie kota');
-loadLevel(3); setState('play');
+loadLevel(7); setState('play');
 const w = G.level.winds[0]; G.cat.placeAt(w.x + w.w / 2, 11 * 32); const y1 = G.cat.y; step(120); assert(G.cat.y < y1 - 100, 'wiatr unosi');
 loadLevel(0); setState('play');
 const sp = G.springs[0]; G.cat.placeAt(sp.x + 15, sp.y - 20); let hi = 1e9; for (let i = 0; i < 90; i++) { step(1); hi = Math.min(hi, G.cat.bottom); }
 assert(sp.y - hi > 5.5 * 32, 'sprężynka');
 ok('kruszące się kamienie, ruchome płyty, wiatr i sprężynki działają');
+
+// 5b) Elementy Lasu: kłody, liście, trampoliny (i czas Fuzi na nich)
+const only = li => { loadLevel(li); setState('play'); G.enemies.length = 0; G.treats.length = 0; };
+only(1); const lg = G.level.platforms.find(p => 'deep' in p), onLog = () => { G.cat.placeAt(lg.x + lg.w / 2, lg.y - 6); step(20); };
+onLog(); assert(G.cat.onGround && lg.deep > 0, 'kłoda niesie i tonie'); render();
+step(60); assert(G.fails === 0, 'jest chwila na skok'); step(200); assert(G.fails === 1, 'kłoda w końcu zatapia kotka'); step(300); assert(lg.deep === 0, 'kłoda wypływa');
+G.catIndex = 1; only(1); const lg2 = G.level.platforms.find(p => 'deep' in p);
+G.cat.placeAt(lg2.x + lg2.w / 2, lg2.y - 6); step(20); stopNow(); const dp = lg2.deep; step(420); assert(lg2.deep === dp && G.fails === 0, 'w zatrzymanym czasie kłoda nie tonie');
+only(2); const lf = G.level.platforms.find(p => 'faza' in p); step(40);
+G.cat.placeAt(lf.x + lf.w / 2, lf.y - 4); step(10); const ly = lf.y, off = G.cat.cx - lf.x; step(120);
+assert(G.cat.onGround && lf.y > ly + 20 && Math.abs(G.cat.bottom - lf.y) < 1.5 && Math.abs(G.cat.cx - lf.x - off) < 1.5, 'liść niesie w dół'); render();
+stopNow(); const ly2 = lf.y; step(200); assert(lf.y === ly2 && G.cat.onGround, 'liść stoi w zatrzymanym czasie');
+G.catIndex = 0;
+const bounce = held => { only(3); const b = G.springs[0]; G.golds.length = 0; G.cat.placeAt(b.x + b.w / 2, b.y - 20); Input.held.jump = held; let top = 1e9; for (let i = 0; i < 90; i++) { step(1); top = Math.min(top, G.cat.bottom); } Input.held.jump = false; return (b.y - top) / 32; };
+const hiB = bounce(true), loB = bounce(false); assert(hiB > 5.2 && loB > 1.6 && loB < 2.8, `trampolina ${hiB} ${loB}`);
+ok('kłody, liście i trampoliny działają, a moc Fuzi je zatrzymuje');
 
 // 6) Przejście całej gry od zera: gwiazdki, złote rybki, mapa, finał, zapis
 const press = a => { Input.pressed[a] = true; step(1); };
@@ -156,26 +174,37 @@ press('confirm'); step(30); assert.equal(G.state, 'select');
 press('confirm'); step(40); assert.equal(G.state, 'intro');
 for (let i = 0; i < 3; i++) { press('confirm'); step(40); }
 assert.equal(G.state, 'card');
-for (let li = 0; li < 5; li++) {
+const N = LEVELS.length, sizes = [];
+for (let li = 0; li < N; li++) {
+  const last = lastInSection(li);
   step(60); press('confirm'); assert.equal(G.state, 'play'); assert.equal(G.levelIndex, li);
+  const size0 = G.cat.scale;
   G.enemies.length = 0; G.level.hazards.length = 0;
   for (const g of G.golds) { G.cat.placeAt(g.x + 14, g.y + 20); step(1); }
-  for (const tr of G.treats.filter(t => !t.rotten)) { if (G.state !== 'play') break; G.cat.placeAt(tr.cx, tr.y + tr.h + 4); step(1); }
+  if (LEVELS[li].escape) { G.cat.placeAt(G.goldLitter.x + 20, G.goldLitter.y + 18); step(3); assert(G.litterT > 0); step(Math.ceil(2.4 / STEP)); }
+  else for (const tr of G.treats.filter(t => !t.rotten)) { if (G.state !== 'play') break; G.cat.placeAt(tr.cx, tr.y + tr.h + 4); step(1); }
   assert.equal(G.state, 'grow'); step(Math.ceil(2.6 / STEP));
   assert.equal(G.state, 'result'); render(); assert.equal(Save.data.stars[li], 7);
-  step(120); press('confirm'); assert.equal(G.state, 'map'); assert.equal(G.mapSel, li + 1); render();
-  step(40); press('confirm'); assert.equal(G.state, 'card');
+  assert.equal(G.cat.scale > size0 + 0.1, last, 'kotek rośnie tylko po całej krainie'); sizes.push(size0);
+  step(120); press('confirm');
+  if (li === N - 1) break;
+  assert.equal(G.state, last ? 'map' : 'path'); render(); step(40);
+  if (last) assert.equal(G.landSel, LEVELS[li + 1].sekcja); else assert.equal(G.mapSel, li + 1);
+  press('confirm'); assert.equal(G.state, 'card');
 }
-step(60); press('confirm'); assert(LEVELS[G.levelIndex].escape);
-G.enemies.length = 0; G.cat.placeAt(G.goldLitter.x + 20, G.goldLitter.y + 18); step(3); assert(G.litterT > 0);
-step(Math.ceil(2.4 / STEP)); assert.equal(G.state, 'end'); render();
-assert.equal(Save.totalStars(), 18); assert.equal(Save.totalGold(), 15); assert(Save.allGold() && Save.data.ach.ulga && Save.data.ach.polow && Save.data.ach.gwiazdy);
+assert.deepEqual([...sizes], [0.75, 0.75, 0.75, 0.75, 0.75, 1, 1.25, 1.5, 1.75]);
+assert.equal(G.state, 'end'); render();
+assert.equal(Save.totalStars(), N * 3); assert.equal(Save.totalGold(), 24); assert(Save.allGold() && Save.data.ach.ulga && Save.data.ach.polow && Save.data.ach.gwiazdy);
 assert.equal(+storage.kotek_best, Save.totalScore());
-Save.load(); assert.equal(Save.totalStars(), 18);
-storage.kotek_postep = '{"stars":"x","unlocked":99,"gold":[null,900]}'; Save.load(); assert(Save.data.unlocked === 5 && Save.totalStars() === 0);
-ok('cała gra: 18 gwiazdek, 15 złotych rybek, finał, zapis i odporność na uszkodzony zapis');
+Save.load(); assert.equal(Save.totalStars(), N * 3);
+storage.kotek_postep = '{"v":2,"stars":"x","unlocked":99,"gold":[null,900]}'; Save.load(); assert(Save.data.unlocked === N - 1 && Save.totalStars() === 0);
+// zapis sprzed podziału na poziomy: krainy trafiają na nowe miejsca, nic się nie blokuje
+storage.kotek_postep = '{"unlocked":3,"stars":[7,3,1,0,0,0],"gold":[7,1],"best":[500,400,300]}'; Save.load();
+assert.deepEqual([...Save.data.stars], [7, 0, 0, 0, 0, 3, 1, 0, 0]); assert(Save.data.unlocked === 7 && Save.data.best[5] === 400 && Save.data.gold[5] === 1);
+storage.kotek_postep = '{"unlocked":0,"stars":[]}'; Save.load(); assert(Save.data.unlocked === 0 && Save.totalStars() === 0);
+ok(`cała gra: ${N * 3} gwiazdek, 24 złote rybki, zakończenie, stary i uszkodzony zapis`);
 
 // 7) Ucieczka: stanie w miejscu = chmura dogania; pauza po utracie fokusu
-Save.reset(); loadLevel(5); setState('play'); G.enemies.length = 0; step(Math.ceil(5 / STEP)); assert(G.fails >= 1);
+Save.reset(); loadLevel(4); setState('play'); G.enemies.length = 0; step(Math.ceil(5 / STEP)); assert(G.fails >= 1);
 setState('play'); press('blur'); assert.equal(G.state, 'pause');
-ok('chmura w Wielkiej Ucieczce goni, utrata fokusu wstrzymuje grę');
+ok('chmura w ucieczce goni, utrata fokusu wstrzymuje grę');

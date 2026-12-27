@@ -91,7 +91,7 @@ function drawHint(ctx, g) {
   text(ctx, str, VIEW_W / 2, 77, 13, '#fff6d0', 'center', null);
 }
 
-// ---------------------------------------------------------------- WIELKA UCIECZKA
+// ---------------------------------------------------------------- UCIECZKA
 
 function drawChaseCloud(ctx, t) {
   const g = ctx.createLinearGradient(0, 0, 90, 0);
@@ -159,72 +159,101 @@ function drawIntro(ctx, t, st, page, def) {
   text(ctx, 'Enter / Spacja – dalej   ·   Esc – pomiń', cx, 346, 11, '#cfc8ee');
 }
 
-// ---------------------------------------------------------------- MAPA KRAIN
+// ---------------------------------------------------------------- MAPA KRAIN I ŚCIEŻKA KRAINY
 
-const MAP_R = 38;
-const mapPos = i => ({ x: 70 + i * 100, y: i % 2 ? 128 : 178 });
-function mapHit(tap) { return LEVELS.findIndex((_, i) => { const p = mapPos(i); return Math.hypot(tap.x - p.x, tap.y - p.y) < MAP_R + 6; }); }
+const MAP_R = 40;
+const mapPos = i => ({ x: 84 + i * 118, y: i % 2 ? 126 : 176 });
+function mapHit(tap, n) {
+  for (let i = 0; i < n; i++) { const p = mapPos(i); if (Math.hypot(tap.x - p.x, tap.y - p.y) < MAP_R + 6) return i; }
+  return -1;
+}
 
-function drawMap(ctx, g) {
-  const t = g.t, cur = LEVELS[g.mapSel], open = Save.data.unlocked;
-  drawBackground(ctx, cur.land ?? g.mapSel, t * 8, 0, t);
-  dim(ctx, 0.62);
-  text(ctx, 'Mapa krain', VIEW_W / 2, 30, 26, '#ffe9a8');
-  text(ctx, `★ ${Save.totalStars()}/${Save.maxStars()}`, 20, 30, 15, '#ffe36b', 'left');
-  ctx.save(); ctx.translate(560, 30); drawGoldIcon(ctx, 24); ctx.restore();
-  text(ctx, `${Save.totalGold()}/${Save.maxGold()}`, 620, 30, 15, '#ffe36b', 'right');
-
-  for (let i = 0; i < LEVELS.length - 1; i++) {           // ścieżka z kropek
+// Wspólny rysunek: kółka z podglądem tła, kropkowana ścieżka i wędrujący kotek.
+// nodes: { land, open, dotOpen, escape, stars(ctx, x, y) }
+function drawNodes(ctx, g, nodes, sel, at) {
+  const t = g.t;
+  for (let i = 0; i < nodes.length - 1; i++) {             // ścieżka z kropek
     const a = mapPos(i), b = mapPos(i + 1);
-    for (let k = 1; k < 12; k++) {
-      const q = k / 12, e = q * q * (3 - 2 * q);
-      ctx.fillStyle = i < open ? '#ffe36b' : 'rgba(255,255,255,0.25)';
+    for (let k = 1; k < 13; k++) {
+      const q = k / 13, e = q * q * (3 - 2 * q);
+      ctx.fillStyle = nodes[i + 1].open ? '#ffe36b' : 'rgba(255,255,255,0.25)';
       ctx.beginPath(); ctx.arc(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * e, 2, 0, Math.PI * 2); ctx.fill();
     }
   }
-  LEVELS.forEach((L, i) => {
-    const { x, y } = mapPos(i), sel = i === g.mapSel, locked = i > open;
-    const r = MAP_R + (sel ? 3 + Math.sin(t * 4) * 1.5 : 0);
-    if (sel) glow(ctx, x, y, r * 1.7, RUNE_COLORS[L.land ?? i], 0.75);
+  nodes.forEach((n, i) => {
+    const { x, y } = mapPos(i), on = i === sel, r = MAP_R + (on ? 3 + Math.sin(t * 4) * 1.5 : 0);
+    if (on) glow(ctx, x, y, r * 1.7, RUNE_COLORS[n.land], 0.75);
     ctx.save();
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = THEMES[L.land ?? i].sky[1]; ctx.fill(); ctx.clip();
-    const bg = Assets.get('bg' + ((L.land ?? i) + 1));
+    ctx.fillStyle = THEMES[n.land].sky[1]; ctx.fill(); ctx.clip();
+    const bg = Assets.get('bg' + (n.land + 1));
     if (bg) { const h = r * 2, sw = bg.height; ctx.imageSmoothingEnabled = true; ctx.drawImage(bg, Math.min(bg.width - sw, bg.width * 0.08), 0, sw, sw, x - r, y - r, h, h); }
-    if (L.escape && !locked) {
+    if (n.escape && n.open) {
       const lit = tinted('litter', GOLD);
-      glow(ctx, x, y, r, '255,215,90', 0.8);
-      if (lit) ctx.drawImage(lit, x - 27, y - 8, 54, 20);
+      glow(ctx, x, y + 6, r, '255,215,90', 0.8);
+      if (lit) ctx.drawImage(lit, x - 27, y, 54, 20);
     }
-    if (locked) { ctx.fillStyle = 'rgba(12,8,28,0.8)'; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+    if (!n.open) { ctx.fillStyle = 'rgba(12,8,28,0.8)'; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
     ctx.restore();
-    ctx.lineWidth = sel ? 4 : 2.5;
-    ctx.strokeStyle = locked ? 'rgba(255,255,255,0.3)' : sel ? '#ffe36b' : `rgb(${RUNE_COLORS[L.land ?? i]})`;
+    ctx.lineWidth = on ? 4 : 2.5;
+    ctx.strokeStyle = !n.open ? 'rgba(255,255,255,0.3)' : on ? '#ffe36b' : `rgb(${RUNE_COLORS[n.land]})`;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-    if (locked) {                                          // kłódka
+    if (!n.open) {                                          // kłódka
       ctx.strokeStyle = '#cfc8ee'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y - 4, 7, Math.PI, 0); ctx.stroke();
       ctx.fillStyle = '#cfc8ee'; roundRect(ctx, x - 10, y - 4, 20, 15, 3);
-    } else {
-      const s = Save.data.stars[i] || 0;
-      for (let n = 0; n < 3; n++) star(ctx, x + (n - 1) * 19, y + r + 5 + (n === 1 ? 4 : 0), 8, !!(s & (1 << n)));
-    }
+    } else n.stars(ctx, x, y + r + 5);
   });
-  // kotek wędruje po ścieżce
-  const i0 = Math.max(0, Math.min(LEVELS.length - 1, Math.floor(g.mapX))), i1 = Math.min(LEVELS.length - 1, i0 + 1);
-  const f = g.mapX - i0, a = mapPos(i0), b = mapPos(i1), moving = Math.abs(g.mapSel - g.mapX) > 0.04;
+  const i0 = Math.max(0, Math.min(nodes.length - 1, Math.floor(at))), i1 = Math.min(nodes.length - 1, i0 + 1);
+  const f = at - i0, a = mapPos(i0), b = mapPos(i1), moving = Math.abs(sel - at) > 0.04;
   drawCat(ctx, CATS[g.catIndex], a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f - MAP_R + 5 - (moving ? Math.abs(Math.sin(t * 14)) * 7 : 0), 46,
-    g.mapSel < g.mapX - 0.04 ? -1 : 1, moving ? 'jump' : 'stand', t, null);
+    sel < at - 0.04 ? -1 : 1, moving ? 'jump' : 'stand', t, null);
+}
 
+function drawMapHeader(ctx, title) {
+  text(ctx, title, VIEW_W / 2, 30, 26, '#ffe9a8');
+  text(ctx, `★ ${Save.totalStars()}/${Save.maxStars()}`, 20, 30, 15, '#ffe36b', 'left');
+  ctx.save(); ctx.translate(560, 30); drawGoldIcon(ctx, 24); ctx.restore();
+  text(ctx, `${Save.totalGold()}/${Save.maxGold()}`, 620, 30, 15, '#ffe36b', 'right');
+}
+
+function drawMap(ctx, g) {
+  const t = g.t, s = g.landSel, list = levelsOf(s), first = LEVELS[list[0]];
+  drawBackground(ctx, first.land, t * 8, 0, t);
+  dim(ctx, 0.62);
+  drawMapHeader(ctx, 'Mapa krain');
+  drawNodes(ctx, g, SECTIONS.map((_, i) => {
+    const mine = levelsOf(i);
+    return { land: LEVELS[mine[0]].land, open: mine[0] <= Save.data.unlocked,
+      stars: (c, x, y) => { star(c, x - 17, y + 3, 8, Save.sekcjaStars(i) > 0); text(c, `${Save.sekcjaStars(i)}/${mine.length * 3}`, x - 5, y + 4, 12, '#ffe36b', 'left'); } };
+  }), s, g.landX);
   panel(ctx, 110, 246, 420, 78, 'rgba(15,10,30,0.72)');
-  text(ctx, cur.name, VIEW_W / 2, 264, 20, '#ffe9a8');
+  text(ctx, SECTIONS[s], VIEW_W / 2, 264, 20, '#ffe9a8');
+  const done = list.filter(i => (Save.data.stars[i] || 0) & 1).length;
+  text(ctx, list.length > 1 ? `Ukończone poziomy: ${done} z ${list.length}` : first.subtitle, VIEW_W / 2, 286, 12, '#ece8ff', 'center', null);
+  if (list.length > 1) text(ctx, 'Na końcu czeka ucieczka do Złotej Kuwety!', VIEW_W / 2, 308, 11, '#cfc8ee', 'center', null);
+  else drawLevelGoals(ctx, list[0]);
+  text(ctx, '← → – kraina   ·   Enter / Spacja – wejdź   ·   Esc – menu', VIEW_W / 2, 344, 12);
+}
+
+function drawLevelGoals(ctx, i) {
+  const L = LEVELS[i];
+  text(ctx, `Gwiazdki: ${L.escape ? 'dobiegnij' : 'ukończ'}   ·   do ${clock(L.par)}   ·   bez wpadek`, L.escape ? VIEW_W / 2 : 252, 308, 11, '#cfc8ee', 'center', null);
+  if (!L.escape) for (let n = 0; n < GOLD_PER_LAND; n++) { ctx.save(); ctx.translate(424 + n * 32, 308); drawGoldIcon(ctx, 25, Save.hasGold(i, n)); ctx.restore(); }
+}
+
+function drawPath(ctx, g) {
+  const t = g.t, list = levelsOf(g.landSel), cur = LEVELS[g.mapSel];
+  drawBackground(ctx, cur.land, t * 8, 0, t);
+  dim(ctx, 0.5);
+  drawMapHeader(ctx, SECTIONS[g.landSel]);
+  drawNodes(ctx, g, list.map(i => ({ land: LEVELS[i].land, open: i <= Save.data.unlocked, escape: LEVELS[i].escape,
+    stars: (c, x, y) => { const s = Save.data.stars[i] || 0; for (let n = 0; n < 3; n++) star(c, x + (n - 1) * 19, y + (n === 1 ? 4 : 0), 8, !!(s & (1 << n))); } })), list.indexOf(g.mapSel), g.mapX);
+  panel(ctx, 110, 246, 420, 78, 'rgba(15,10,30,0.72)');
+  text(ctx, `${list.indexOf(g.mapSel) + 1}. ${cur.name}`, VIEW_W / 2, 264, 20, '#ffe9a8');
   const best = Save.data.best[g.mapSel];
   text(ctx, best ? `Najlepszy wynik: ${best}` : cur.subtitle, VIEW_W / 2, 286, 12, '#ece8ff', 'center', null);
-  if (cur.escape) text(ctx, `Gwiazdki: dobiegnij   ·   do ${clock(cur.par)}   ·   bez wpadek`, VIEW_W / 2, 308, 11, '#cfc8ee', 'center', null);
-  else {
-    text(ctx, `Gwiazdki: ukończ   ·   do ${clock(cur.par)}   ·   bez wpadek`, 252, 308, 11, '#cfc8ee', 'center', null);
-    for (let n = 0; n < GOLD_PER_LAND; n++) { ctx.save(); ctx.translate(424 + n * 32, 308); drawGoldIcon(ctx, 25, Save.hasGold(g.mapSel, n)); ctx.restore(); }
-  }
-  text(ctx, '← → – kraina   ·   Enter / Spacja – graj   ·   Esc – menu', VIEW_W / 2, 344, 12);
+  drawLevelGoals(ctx, g.mapSel);
+  text(ctx, '← → – poziom   ·   Enter / Spacja – graj   ·   Esc – mapa krain', VIEW_W / 2, 344, 12);
 }
 
 // ---------------------------------------------------------------- WYNIK KRAINY
@@ -237,8 +266,8 @@ function drawResult(ctx, g) {
   dim(ctx, 0.55);
   panel(ctx, 140, 34, 360, 292, 'rgba(28,18,56,0.92)');
   text(ctx, L.name, VIEW_W / 2, 58, 22, '#ffe9a8');
-  text(ctx, 'Kraina ukończona!', VIEW_W / 2, 82, 13, '#cfc8ee');
-  const what = ['ukończona', `do ${clock(L.par)}`, 'bez wpadek'];
+  text(ctx, lastInSection(g.levelIndex) ? 'Kraina ukończona!' : 'Poziom ukończony!', VIEW_W / 2, 82, 13, '#cfc8ee');
+  const what = ['ukończone', `do ${clock(L.par)}`, 'bez wpadek'];
   for (let n = 0; n < 3; n++) {
     const x = VIEW_W / 2 + (n - 1) * 92, on = !!(r.mask & (1 << n));
     const k = Math.max(0, Math.min(1, (st - 0.5 - n * 0.4) / 0.3));
@@ -252,7 +281,8 @@ function drawResult(ctx, g) {
   text(ctx, `Czas ${clock(r.time)}   ·   Wpadki ${r.fails}`, VIEW_W / 2, 194, 14);
   text(ctx, `Punkty ${Math.round(r.score * Math.min(1, st / 1.2))}`, VIEW_W / 2, 220, 20, '#fff');
   if (r.old && r.score > r.old) text(ctx, 'Nowy najlepszy wynik!', 440, 220, 10, '#ff9fc4');
-  for (let n = 0; n < GOLD_PER_LAND; n++) { ctx.save(); ctx.translate(VIEW_W / 2 + (n - 1) * 38, 252); drawGoldIcon(ctx, 30, Save.hasGold(g.levelIndex, n)); ctx.restore(); }
+  if (L.escape) text(ctx, 'Uff… Wielka Ulga!', VIEW_W / 2, 252, 15, '#ffe36b');
+  else for (let n = 0; n < GOLD_PER_LAND; n++) { ctx.save(); ctx.translate(VIEW_W / 2 + (n - 1) * 38, 252); drawGoldIcon(ctx, 30, Save.hasGold(g.levelIndex, n)); ctx.restore(); }
   RESULT_BTN.forEach((b, i) => {
     const on = i === g.resultSel;
     panel(ctx, b.x, b.y, b.w, b.h, on ? '#ffe36b' : 'rgba(255,255,255,0.12)');

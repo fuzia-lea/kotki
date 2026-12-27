@@ -11,7 +11,8 @@ function parseLevel(def, index) {
   const h = rows.length;
   const w = Math.max(...rows.map(r => r.length));
   const level = {
-    index: def.land ?? index, def, w, h,      // index = kraina, z której brana jest grafika
+    index: def.land ?? index, def, w, h,      // index = zestaw grafiki (bgN, tileN, THEMES)
+    sekcja: def.sekcja ?? def.land ?? index,  // sekcja = wielkość kota i grzybków, runa
     pxW: w * TILE, pxH: h * TILE,
     solid: new Uint8Array(w * h),
     hazards: [], spawn: null, objects: [], platforms: [], winds: [],
@@ -33,11 +34,13 @@ function parseLevel(def, index) {
         }
         case 'P': level.spawn = { x: x + TILE / 2, y: y + TILE }; break;
         default:
-          if ('TXKRWMSZG'.includes(ch)) level.objects.push({ ch, c, r, x, y });
+          if ('TXKRWMSZGB'.includes(ch)) level.objects.push({ ch, c, r, x, y });
       }
     }
   }
   for (const m of def.movers || []) level.platforms.push(new Mover(m, level.index));
+  for (const d of def.logs || []) level.platforms.push(new Log(d));
+  for (const d of def.leaves || []) level.platforms.push(new Leaf(d));
   for (const d of def.winds || []) level.winds.push(new Wind(d));
   // sąsiednie ciernie (kałuże) w jednym rzędzie tworzą jedno pnącze (bagno) – rysuje je pierwsze pole grupy
   let prev = null;

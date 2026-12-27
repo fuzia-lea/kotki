@@ -4,12 +4,18 @@ const fs = require('fs');
 const path = require('path');
 function L(w, h = 14) {
   const g = Array.from({ length: h }, () => Array(w).fill('.'));
-  const movers = [], winds = [];
+  const movers = [], winds = [], logs = [], leaves = [];
   const api = {
     // krusząca się platforma
     crumble(c0, c1, y) { for (let c = c0; c <= c1; c++) { if (g[h - y][c] !== '.') throw new Error(`zajete = c${c} y${y}`); g[h - y][c] = '='; } return api; },
     // ruchoma płyta: w kafelków szeroka, przesuwa się o dc kolumn i dy rzędów w górę, pełny obieg = czas s
     move(c, w, y, dc, dy, czas) { movers.push({ c, r: h - y, w, dc, dr: -dy, czas }); return api; },
+    // pływająca kłoda nad bagnem: y = rząd brzegu (jak ground po bokach)
+    log(c, w, y) { logs.push({ c, r: h - y, w }); return api; },
+    // rozlewisko: bagno od c0 do c1 między brzegami na wysokości y
+    pool(c0, c1, y) { return api.ground(c0, c1, y - 1).row('~', c0, c1, y - 1); },
+    // spadający liść: startuje w rzędzie y, opada o `ile` rzędów; dwa liście na zmianę, więc długo się nie czeka
+    leaf(c, w, y, ile, czas) { for (const faza of [0, 0.5]) leaves.push({ c, r: h - y, w, ile, czas, faza }); return api; },
     // słup wiatru: kolumny c0..c1, od dołu mapy do rzędu yTop włącznie
     wind(c0, c1, yTop) { winds.push({ c: c0, r: h - 1 - yTop, w: c1 - c0 + 1, h: yTop + 1 }); return api; },
     ground(c0, c1, y) { for (let c = c0; c <= c1; c++) for (let r = h - y; r < h; r++) g[r][c] = '#'; return api; },
@@ -17,7 +23,7 @@ function L(w, h = 14) {
     ceil(c0, c1, rows) { for (let c = c0; c <= c1; c++) for (let r = 0; r < rows; r++) g[r][c] = '#'; return api; },
     at(ch, c, y) { if (g[h - 1 - y][c] !== '.') throw new Error(`zajete ${ch} c${c} y${y}`); g[h - 1 - y][c] = ch; return api; },
     row(ch, c0, c1, y) { for (let c = c0; c <= c1; c++) api.at(ch, c, y); return api; },
-    out() { return { map: g.map(r => r.join('')), movers, winds }; },
+    out() { return { map: g.map(r => r.join('')), movers, winds, logs, leaves }; },
   };
   return api;
 }
@@ -38,6 +44,67 @@ levels.push(L(96)
   .ground(65, 80, 2).row('^', 68, 69, 2).at('T', 68, 4).at('K', 71, 2).at('T', 72, 2).at('T', 74, 2)
   .plat(75, 77, 4).at('T', 76, 4).at('W', 79, 4).at('S', 75, 4).plat(71, 73, 9).at('Z', 72, 9)
   .ground(83, 95, 3).at('R', 84, 3).at('T', 85, 3).at('T', 87, 3).at('T', 89, 3).at('T', 91, 3)
+  .out());
+
+// Las 2. Stare Korzenie – bagno i pływające kłody
+levels.push(L(98)
+  .ground(0, 13, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).at('M', 11, 3)
+  .pool(14, 20, 3).log(15, 2, 3).log(18, 2, 3).at('T', 16, 4).at('T', 19, 4)
+  .ground(21, 31, 3).at('R', 22, 3).at('X', 25, 3).at('K', 28, 3).at('T', 30, 3)
+  .plat(27, 29, 6).at('T', 28, 6).plat(31, 33, 9).at('Z', 32, 9)
+  .pool(32, 43, 3).log(33, 2, 3).log(37, 2, 3).log(41, 2, 3).at('T', 35, 5).at('T', 38, 4).at('W', 40, 7)
+  .ground(44, 56, 4).at('R', 45, 4).row('^', 48, 49, 4).at('T', 48, 7).at('K', 51, 4).at('T', 53, 4).at('M', 55, 4)
+  .plat(52, 54, 7).at('X', 53, 7)
+  .pool(57, 66, 4).log(58, 2, 4).log(62, 3, 4).at('T', 59, 5).at('T', 63, 5).plat(60, 61, 6).plat(63, 65, 9).at('Z', 64, 9)
+  .ground(67, 78, 4).at('R', 68, 4).at('K', 70, 4).at('T', 72, 4).at('W', 73, 6).at('X', 75, 4).at('T', 77, 4)
+  .ground(81, 97, 3).at('R', 82, 3).at('T', 85, 3).at('M', 87, 3).row('^', 89, 90, 3).at('T', 89, 6).at('T', 92, 3).at('S', 93, 3)
+  .at('T', 96, 3).plat(95, 97, 8).at('Z', 96, 8)
+  .out());
+
+// Las 3. Jesienne Ruiny – spadające liście
+levels.push(L(100)
+  .ground(0, 12, 2).at('P', 2, 2).at('T', 5, 2).at('T', 7, 2).at('M', 10, 2)
+  .leaf(15, 2, 6, 6, 5).at('T', 16, 6)
+  .ground(20, 32, 2).at('R', 21, 2).at('T', 24, 2).row('^', 26, 27, 2).at('T', 26, 4).at('X', 29, 2).at('K', 31, 2)
+  .plat(21, 23, 5).leaf(25, 2, 9, 5, 5).plat(28, 30, 9).at('Z', 29, 9)
+  .leaf(35, 2, 6, 6, 5).at('T', 36, 5).leaf(39, 3, 7, 7, 5).at('T', 40, 6)
+  .ground(44, 55, 3).at('R', 45, 3).at('K', 46, 3).at('M', 48, 3).at('T', 50, 3).at('W', 52, 5).at('T', 54, 3)
+  .plat(49, 51, 6).at('X', 50, 6)
+  .ground(56, 60, 5).at('T', 58, 5).leaf(63, 2, 8, 8, 5).at('T', 64, 7)
+  .ground(67, 78, 4).at('R', 68, 4).row('^', 70, 71, 4).at('T', 70, 7).at('T', 74, 4).at('M', 75, 4).at('K', 76, 4).at('X', 77, 4)
+  .plat(73, 75, 7).at('T', 74, 7).leaf(77, 2, 11, 6, 5).plat(80, 81, 10).at('Z', 81, 10)
+  .ground(82, 99, 3).at('R', 83, 3).at('T', 86, 3).row('^', 88, 89, 3).at('T', 88, 6).at('W', 91, 6).at('M', 92, 3).at('T', 94, 3)
+  .at('S', 95, 3).at('T', 98, 3).plat(97, 99, 8).at('Z', 98, 8)
+  .out());
+
+// Las 4. Fioletowa Gęstwina – grzyby-trampoliny
+levels.push(L(104)
+  .ground(0, 13, 2).at('P', 2, 2).at('T', 5, 2).at('B', 8, 2).at('T', 8, 6).plat(10, 12, 7).at('T', 11, 7).at('M', 12, 2)
+  .ground(16, 28, 3).at('R', 17, 3).at('T', 19, 3).at('X', 21, 3).at('K', 23, 3).at('T', 25, 3).row('^', 26, 27, 3).at('T', 26, 6).at('B', 28, 3)
+  .ground(29, 31, 8).at('T', 30, 8).plat(24, 25, 10).at('Z', 24, 10)
+  .ground(32, 45, 3).at('R', 33, 3).at('T', 35, 3).at('M', 37, 3).at('K', 39, 3).at('T', 41, 3).at('W', 42, 5).at('X', 43, 3)
+  .plat(47, 49, 2).at('B', 48, 2).at('T', 48, 5).at('T', 51, 7)
+  .ground(53, 64, 5).at('R', 54, 5).row('^', 56, 57, 5).at('T', 56, 8).at('K', 59, 5).at('M', 61, 5).at('T', 62, 5).at('B', 64, 5)
+  .plat(61, 62, 10).at('Z', 62, 10)
+  .ground(68, 80, 3).at('R', 69, 3).at('X', 71, 3).at('K', 73, 3).at('T', 74, 3).at('W', 76, 5).at('T', 78, 3).at('B', 80, 3)
+  .plat(84, 85, 6).at('B', 85, 6).at('T', 85, 9).plat(88, 90, 10).at('T', 89, 10).plat(93, 94, 12).at('Z', 94, 12)
+  .ground(83, 103, 3).at('R', 86, 3).at('T', 88, 3).row('^', 90, 91, 3).at('T', 90, 6).at('M', 94, 3).at('T', 96, 3).at('K', 98, 3)
+  .at('T', 100, 3).at('T', 102, 3)
+  .out());
+
+// Las 5. Ucieczka przez Noc – ekran sam się przesuwa, chmura goni aż do Złotej Kuwety (G)
+levels.push(L(136)
+  .ground(0, 16, 3).at('P', 5, 3).at('T', 10, 3).at('T', 12, 3).row('^', 15, 15, 3).at('T', 15, 6)
+  .ground(19, 29, 3).at('T', 22, 3).at('M', 25, 3).at('T', 28, 3)
+  .pool(30, 37, 3).log(31, 2, 3).log(35, 2, 3).at('T', 32, 4).at('T', 35, 5)
+  .ground(38, 50, 3).at('R', 39, 3).at('S', 42, 3).plat(44, 47, 7).at('T', 45, 7).at('T', 46, 7).at('T', 48, 3)
+  .leaf(53, 2, 6, 5, 4).at('T', 54, 5)
+  .ground(58, 70, 3).at('R', 59, 3).at('T', 61, 3).at('M', 63, 3).at('T', 66, 3).at('B', 70, 3).at('T', 72, 8)
+  .ground(74, 82, 6).at('T', 76, 6).at('T', 80, 6)
+  .ground(83, 94, 4).at('R', 84, 4).at('T', 86, 4).row('^', 88, 89, 4).at('T', 88, 7).at('T', 92, 4)
+  .pool(95, 103, 4).log(96, 2, 4).log(100, 3, 4).at('T', 97, 5).at('T', 101, 5)
+  .ground(104, 114, 4).at('R', 105, 4).at('T', 108, 4).at('W', 110, 7).at('T', 112, 4)
+  .ground(117, 135, 3).row('~', 120, 121, 3).at('T', 120, 6).at('T', 124, 3).at('T', 126, 3).at('G', 130, 3)
   .out());
 
 // 2. Kryształowe Jaskinie
@@ -109,25 +176,13 @@ levels.push(L(116)
   .at('M', 110, 3).at('T', 112, 3).at('T', 114, 3)
   .out());
 
-// 6. Wielka Ucieczka – ekran sam się przesuwa, kot (1,75 kafelka) biegnie do Złotej Kuwety (G)
-levels.push(L(176)
-  .ground(0, 20, 3).at('P', 5, 3).at('T', 12, 3).at('T', 14, 3).row('^', 18, 18, 3).at('T', 18, 6)
-  .ground(24, 36, 3).at('T', 27, 3).at('M', 32, 3).at('T', 35, 3)
-  .crumble(38, 43, 3).at('T', 40, 3).at('T', 42, 3)
-  .ground(45, 58, 4).at('R', 46, 4).row('~', 51, 52, 4).at('T', 51, 7).at('T', 56, 4)
-  .ground(61, 66, 5).at('T', 63, 5).ground(69, 73, 7).at('T', 71, 7)
-  .crumble(75, 78, 6).at('T', 76, 6).crumble(80, 83, 5).at('T', 81, 5)
-  .ground(85, 100, 3).at('R', 86, 3).row('^', 91, 92, 3).at('T', 91, 6).at('T', 95, 3).at('M', 99, 3)
-  .crumble(103, 106, 4).at('T', 104, 4).crumble(108, 111, 6).at('T', 109, 6).crumble(113, 116, 5).at('T', 114, 5)
-  .ground(119, 134, 4).at('R', 120, 4).row('^', 125, 126, 4).at('T', 125, 7).at('W', 131, 7).at('T', 130, 4)
-  .ground(137, 141, 6).at('T', 139, 6).crumble(143, 149, 5).at('T', 145, 5).at('T', 147, 5)
-  .ground(151, 175, 3).row('~', 156, 157, 3).at('T', 156, 6).at('T', 161, 3).at('T', 163, 3).at('G', 169, 3)
-  .out());
-
-// Opisy krain. land = numer (od 0) krainy, z której brać grafikę; hints = podpowiedzi pokazywane od kolumny c.
+// Sekcje (krainy). Docelowo każda ma 4 poziomy i ucieczkę; na razie pełny jest Las.
+const SECTIONS = ['Zaczarowany Las', 'Kryształowe Jaskinie', 'Ruiny Zamku', 'Zamek w Chmurach', 'Kraina Zachodzącego Słońca'];
+// Opisy poziomów. sekcja = numer krainy (od 0; wielkość kota), land = zestaw grafiki (bgN, tileN; od 0);
+// poscig = prędkość chmury [początek, przyrost] jako część prędkości kota; hints = podpowiedzi pokazywane od kolumny c.
 // W podpowiedziach {umiejetnosc} zamienia się na opis zdolności wybranego kota.
 const META = [
-  { name: 'Zaczarowany Las', subtitle: 'Świetliki szepczą, że gdzieś tu pachnie smaczkami…', required: 12, par: 60, muzyka: 'las',
+  { sekcja: 0, land: 0, name: 'Zielona Polana', subtitle: 'Świetliki szepczą, że gdzieś tu pachnie smaczkami…', required: 12, par: 60, muzyka: 'las',
     grzybki: [5, 4, 9], hints: [
       { c: 0, t: '← →  bieg     Spacja  skok (dłużej = wyżej)' },
       { c: 6, t: 'Zbieraj rybki w kulach. Uważaj na grzybka: skocz mu na głowę, a zaśnie' },
@@ -135,16 +190,23 @@ const META = [
       { c: 17, t: 'Skocz z góry na sprężynkę. Wysoko coś się złoci…' },
       { c: 22, t: 'Kamień runiczny pamięta drogę: po wpadce wracasz właśnie tutaj' },
       { c: 27, t: 'Zielona rybka jest zepsuta! Po niej biegnij prosto do kuwety' }, { c: 38, t: '' }] },
-  { name: 'Kryształowe Jaskinie', subtitle: 'Kryształy lśnią w ciemności. Coś tu chrupie…', required: 13, par: 65, muzyka: 'jaskinie',
+  { sekcja: 0, land: 5, name: 'Stare Korzenie', subtitle: 'Tu drzewa pamiętają wszystko. Nawet to, kto nie zdążył do kuwety.', required: 13, par: 65, muzyka: 'las2',
+    grzybki: [4, 9, 5], hints: [{ c: 0, t: '' }, { c: 10, t: 'Kłody toną pod łapkami. Skacz dalej, zanim się zanurzą!' }, { c: 21, t: '' }] },
+  { sekcja: 0, land: 6, name: 'Jesienne Ruiny', subtitle: 'Liście spadają powoli. Akurat tyle, żeby się na nich przejechać.', required: 13, par: 70, muzyka: 'las3',
+    grzybki: [5, 9, 1, 4], hints: [{ c: 0, t: '' }, { c: 9, t: 'Wskocz na spadający liść, a potem z niego dalej' }, { c: 20, t: '' }] },
+  { sekcja: 0, land: 7, name: 'Fioletowa Gęstwina', subtitle: 'Grzyby urosły tu na schwał i są bardzo sprężyste.', required: 14, par: 70, muzyka: 'las4',
+    grzybki: [3, 8, 6, 2], hints: [{ c: 0, t: '' }, { c: 5, t: 'Trampolina: przytrzymaj skok, a odbijesz się dużo wyżej' }, { c: 13, t: '' },
+      { c: 22, t: 'Trzymaj skok podczas odbicia, żeby wskoczyć na mur' }, { c: 32, t: '' }] },
+  { sekcja: 0, land: 8, name: 'Ucieczka przez Noc', subtitle: 'O jeden smaczek za dużo… Do Złotej Kuwety, biegiem!', required: 0, par: 36, muzyka: 'las5',
+    escape: true, poscig: [0.54, 0.14], grzybki: [2, 9], hints: [{ c: 0, t: 'Biegnij! Zielona chmura jest tuż za tobą' }, { c: 14, t: '' }] },
+  { sekcja: 1, land: 1, name: 'Kryształowe Jaskinie', subtitle: 'Kryształy lśnią w ciemności. Coś tu chrupie…', required: 13, par: 65, muzyka: 'jaskinie',
     grzybki: [2, 10, 8], hints: [{ c: 0, t: '' }, { c: 16, t: 'Popękane kamienie kruszą się pod łapkami. Nie stój na nich długo!' }, { c: 27, t: '' }] },
-  { name: 'Ruiny Zamku', subtitle: 'Stare mury pamiętają kocie łapki sprzed wieków.', required: 15, par: 65, muzyka: 'ruiny',
+  { sekcja: 2, land: 2, name: 'Ruiny Zamku', subtitle: 'Stare mury pamiętają kocie łapki sprzed wieków.', required: 15, par: 65, muzyka: 'ruiny',
     grzybki: [1, 7, 6], hints: [{ c: 0, t: '' }, { c: 10, t: 'Latające płyty zabiorą cię wyżej' }, { c: 20, t: '' }] },
-  { name: 'Zamek w Chmurach', subtitle: 'Smaczki czekają wysoko, wśród obłoków.', required: 15, par: 70, muzyka: 'chmury',
+  { sekcja: 3, land: 3, name: 'Zamek w Chmurach', subtitle: 'Smaczki czekają wysoko, wśród obłoków.', required: 15, par: 70, muzyka: 'chmury',
     grzybki: [3, 8, 5, 6], hints: [{ c: 0, t: '' }, { c: 14, t: 'Wskocz w podmuch wiatru, a uniesie cię do góry' }, { c: 26, t: '' }] },
-  { name: 'Kraina Zachodzącego Słońca', subtitle: 'Słońce chowa się za horyzont. Ostatnie smaczki czekają…', required: 16, par: 75, muzyka: 'zachod',
+  { sekcja: 4, land: 4, name: 'Kraina Zachodzącego Słońca', subtitle: 'Słońce chowa się za horyzont. Ostatnie smaczki czekają…', required: 16, par: 75, muzyka: 'zachod',
     grzybki: [2, 9, 10, 1], hints: [] },
-  { name: 'Wielka Ucieczka', subtitle: 'O jeden smaczek za dużo… Do Złotej Kuwety, biegiem!', required: 0, par: 34, muzyka: 'ucieczka',
-    land: 4, escape: true, grzybki: [2, 9], hints: [{ c: 0, t: 'Biegnij! Zielona chmura jest tuż za tobą' }, { c: 16, t: '' }] },
 ];
 
 const HEAD = `// Poziomy gry. WYGENEROWANE przez narzedzia/generuj_mapy.js – zmiany wprowadzaj tam.
@@ -155,23 +217,26 @@ const HEAD = `// Poziomy gry. WYGENEROWANE przez narzedzia/generuj_mapy.js – z
 //   W  duszek                   M  grzybek
 //   ^  ciernie                  ~  bagno
 //   S  sprężynka                =  kruszące się kamienie
-//   Z  złota rybka (sekret)     G  Złota Kuweta (meta Wielkiej Ucieczki)
+//   Z  złota rybka (sekret)     G  Złota Kuweta (meta ucieczki)
+//   B  grzyb-trampolina
 //   P  start kotka
 // required = ile smaczków zebrać, par = czas (s) na gwiazdkę, grzybki = numery grafik mushroomN.png od lewej,
-// movers = ruchome płyty, winds = słupy wiatru, hints = podpowiedzi, land = kraina, z której brać grafikę.
+// movers = ruchome płyty, winds = słupy wiatru, logs = pływające kłody, leaves = spadające liście, hints = podpowiedzi,
+// sekcja = kraina (indeks w SECTIONS), land = zestaw grafiki (bgN, tileN; od 0).
 `;
-let out = HEAD + '\nconst LEVELS = [\n';
+let out = HEAD + `\nconst SECTIONS = ${JSON.stringify(SECTIONS)};\n` + '\nconst LEVELS = [\n';
 levels.forEach((lv, i) => {
   const s = lv.map.join('');
   const cnt = ch => s.split(ch).length - 1;
   const n = { T: cnt('T'), X: cnt('X'), K: cnt('K'), R: cnt('R'), M: cnt('M'), W: cnt('W'), Z: cnt('Z') };
-  console.log(`L${i + 1}: ${lv.map[0].length}x${lv.map.length} ${JSON.stringify(n)}`);
+  console.log(`L${i + 1} ${META[i].name}: ${lv.map[0].length}x${lv.map.length} ${JSON.stringify(n)}`);
   const m = META[i];
   if (n.T < m.required) throw new Error('za mało smaczków');
   if (!m.escape && n.Z !== 3) throw new Error('mają być 3 złote rybki');
   out += '  {\n';
   for (const [k, v] of Object.entries(m)) out += `    ${k}: ${JSON.stringify(v)},\n`;
-  out += `    movers: ${JSON.stringify(lv.movers)},\n    winds: ${JSON.stringify(lv.winds)},\n    map: [\n`;
+  for (const k of ['movers', 'winds', 'logs', 'leaves']) out += `    ${k}: ${JSON.stringify(lv[k])},\n`;
+  out += '    map: [\n';
   out += lv.map.map(r => `      '${r}',`).join('\n') + '\n    ],\n  },\n';
 });
 fs.writeFileSync(path.join(__dirname, '..', 'js', 'levels.js'), out + '];\n');
