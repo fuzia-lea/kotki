@@ -43,7 +43,7 @@ Wymagają `python -m pip install pillow numpy scipy`. Dokładne polecenia są w 
 - `bagno.py` – bagno → `puddle.png`; grupa `~` = jedno bagno (`drawSwamp`: opary falują paskami powyżej `SWAMP_POOL_TOP`, pęcherzyki). Grupowanie sąsiednich pól (`hz.head`/`runLen`) działa dla cierni i kałuż.
 - `ciernie.py` – pnącze z kolcami → `thorns.png`; sąsiednie `^` rysowane jako jedno pnącze (`hz.head`/`runLen` z `parseLevel`, `vineSprite` w entities.js).
 - `ziemia_sylwetka.py` – rysuje ziemię-sylwetkę (ciemna masa, świecący brzeg, źdźbła, świecące roślinki, sople pod platformami) → `tileN_top.png`, `tileN.png`; użyta w krainie 5.
-- `tlo_krainy.py` – ilustracja krainy → `bgN.png`, `tileN_top.png`, `tileN.png` (opcje `--kafelek`, `--lustro`, `--wytnij`, `--przejscie`, `--chmury`, `--usun-w-odbiciu`, `--stonuj NAS JASN`, `--wnetrze RRGGBB FAKTURA`). Jaskinie i Chmury: tło przygaszone `--stonuj 0.65 0.8`; Chmury: wnętrze ziemi `--wnetrze b2ace8 0.8`. Kraina 5: tło z lustrem, słońce usunięte z kopii (`--usun-poziomo` – przejście między kolorami po bokach), kafelki z `ziemia_sylwetka.py`.. Ruiny: wycięty łuk i filar. Chmury: wieloryb tylko raz (usunięty z lustrzanej kopii).
+- `tlo_krainy.py` – ilustracja krainy → `bgN.png`, `tileN_top.png`, `tileN.png` (opcje `--kafelek`, `--lustro`, `--wytnij`, `--przejscie`, `--chmury`, `--usun-w-odbiciu`, `--stonuj NAS JASN`, `--wnetrze RRGGBB FAKTURA`). Jaskinie i Chmury: tło przygaszone `--stonuj 0.65 0.8`; Chmury: wnętrze ziemi `--wnetrze b2ace8 0.8`. Kraina 5: tło z lustrem, słońce usunięte z kopii (`--usun-poziomo` – przejście między kolorami po bokach), kafelki z `ziemia_sylwetka.py`.. Ruiny: wycięty łuk i filar. Chmury: wieloryb tylko raz (usunięty z lustrzanej kopii); w jego miejscu gładki model nieba i obłoczki `--obloki`).
 
 - `komponuj.py` – oryginalna muzyka (inspirowana klimatem „Archmage” Fox Sailor – celtyckie epic fantasy; samego albumu nie wolno użyć): melodie, akordy i orkiestracja w `SONGS` → MIDI → FluidSynth + MuseScore_General.sf3 (MIT) → `propozycje_muzyki/*.mp3` (najpierw do odsłuchu dla użytkownika, po akceptacji kopiowane do `assets/muzyka/`; obecne 8 utworów zaakceptowane 2026-12-27; każda kraina inna, menu w zupełnie innym nastroju). Ścieżki do syntezatora i brzmień w opisie skryptu; są poza repo.
 
@@ -60,7 +60,6 @@ Wymagają `python -m pip install pillow numpy scipy`. Dokładne polecenia są w 
 - Skróty w adresie (potem F5): `#poziom=1..6` (6 = ucieczka), `#mapa`, `#wynik`, `#odznaki`, `#opcje`, `#wstep=1..3`, `&kot=1..3`, `&kol=N` (kot nad kolumną N), `&zapal`, `&pauza`, `&uspij`, `&czas=0.3` (stopklatka zatrzymanego czasu, liczba = wiek fali w s), `#sraczka`, `#kupka`, `#koniec`, `#wybor`, `#pomoc`.
 
 ## Otwarte / do rozważenia
-- W tle chmur po wymazanym wielorybie niebo jest gładsze, z delikatnym pasem – użytkownik jeszcze nie ocenił.
 - Potrójne ciernie w krainie 3: złagodzone mniejszym prostokątem kolizji (`Cat.hurt`) – użytkownik jeszcze nie ocenił.
 - Teksty wstępu (`INTRO` w ui.js), czasy `par` – użytkownik jeszcze nie ocenił.
 - Tło ruin jest węższe (zamek ~2× na ekran) – użytkownik zaakceptował.

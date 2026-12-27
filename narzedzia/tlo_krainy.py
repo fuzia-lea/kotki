@@ -51,6 +51,9 @@ ap.add_argument('--usun-w-odbiciu', dest='usun', default='',
                      'z lustrzanej kopii i zastępuje go niebo (np. żeby wieloryb był tylko raz)')
 ap.add_argument('--usun-poziomo', dest='usun_poziomo', action='store_true',
                 help='przy --usun-w-odbiciu: zamaluj przejściem między kolorami po bokach (np. słońce na tle zachodu)')
+ap.add_argument('--obloki', default='',
+                help='przy --usun-w-odbiciu: przenieś obłoczki w puste niebo, "x0,y0,x1,y1:x,y,skala ..." '
+                     '(prostokąt źródła : lewy górny róg celu i powiększenie; ujemna skala = odbicie)')
 ap.add_argument('--lustro', action='store_true',
                 help='tło sklejone z lustrzanym odbiciem – gdy lewa i prawa krawędź do siebie nie pasują')
 ap.add_argument('--stonuj', type=float, nargs=2, metavar=('NASYCENIE', 'JASNOSC'),
@@ -89,7 +92,7 @@ if args.przejscie:
     arr = seamless_x(np.asarray(bg).astype(np.float32), args.przejscie)
     bg = Image.fromarray(arr.clip(0, 255).astype(np.uint8), 'RGB')
 def erase_to_sky(img_rgb, polygon, edge_only=False):
-    """Zamalowuje wielokąt kolorem nieba (dobranym osobno dla każdego wiersza) z miękką krawędzią.
+    """Zamalowuje wielokąt gładkim kolorem nieba (i obłoczkami z --obloki) z miękką krawędzią.
     Przy --usun-poziomo: w każdym wierszu płynne przejście między kolorem tuż na lewo i na prawo
     od wielokąta (dobre dla nieba o zachodzie, gdzie kolor zmienia się z wysokością)."""
     arr = np.asarray(img_rgb).astype(np.float32)
@@ -99,20 +102,6 @@ def erase_to_sky(img_rgb, polygon, edge_only=False):
     mimg = mimg.filter(ImageFilter.MaxFilter(21))
     m = np.asarray(mimg) > 0
     r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
-    sky = (b > r + 45) & ~m
-    rows = np.zeros((h, 3), np.float32)
-    last = None
-    for y in range(h):
-        xs = np.where(sky[y])[0]
-        if len(xs) > 20:
-            last = np.median(arr[y, xs], axis=0)
-        if last is not None:
-            rows[y] = last
-    for y in range(h - 2, -1, -1):                 # wiersze bez nieba u góry: weź z niższych
-        if not rows[y].any():
-            rows[y] = rows[y + 1]
-    k = np.exp(-np.linspace(-2, 2, 41) ** 2); k /= k.sum()
-    rows = np.stack([np.convolve(np.pad(rows[:, c], 20, mode='edge'), k, 'valid') for c in range(3)], 1)
     if args.usun_poziomo:
         fillc = arr.copy()
         for y in range(h):
@@ -123,7 +112,37 @@ def erase_to_sky(img_rgb, polygon, edge_only=False):
                 fillc[y, x0:x1 + 1] = arr[y, x0] * (1 - t) + arr[y, x1] * t
         rows_img = fillc
     else:
-        rows_img = rows[:, None, :]
+        # gładki model nieba: kolor zależny od wysokości, z czystego nieba tuż przed wielokątem
+        # (wielomian 3. stopnia, jaśniejsze chmury odrzucane) – bez poziomych pasów
+        x0 = int(min(p[0] for p in polygon)); y1 = int(max(p[1] for p in polygon)) + 20
+        ys, xs = np.mgrid[0:y1, max(0, x0 - 170):max(1, x0 - 14)]
+        ys, xs = ys.ravel()[::5], xs.ravel()[::5]
+        ok = ~m[ys, xs]; ys, xs = ys[ok], xs[ok]
+        basis = lambda y: np.stack([y ** 0, y, y * y, y ** 3], -1)
+        B, V = basis(ys / h), arr[ys, xs]
+        med = np.array([np.median(V[np.abs(ys - y) < 6], axis=0) if (np.abs(ys - y) < 6).any() else [0, 0, 0] for y in range(y1)])
+        keep = (V - med[ys]).mean(1) < 10
+        for _ in range(6):
+            co = np.linalg.lstsq(B[keep], V[keep], rcond=None)[0]
+            d = (V - B @ co).mean(1)
+            keep = (d < 9) & (d > -14)
+        model = np.repeat((basis(np.minimum(np.arange(h), y1) / h) @ co)[:, None, :], w, 1).astype(np.float32)
+        rows_img = model + np.random.default_rng(4).normal(0, 1.1, (h, w, 1))      # ziarno jak w ilustracji
+        for spec in ([] if edge_only else args.obloki.split()):
+            src, dst = spec.split(':')
+            x0, y0, x1, y1 = map(int, src.split(',')); tx, ty, sc = map(float, dst.split(','))
+            patch = arr[y0:y1, x0:x1]
+            cover = np.clip(((patch - model[y0:y1, x0:x1]).mean(2) - 7) / 38, 0, 1)      # ile chmury jest w pikselu
+            hh, ww = cover.shape
+            edge = np.minimum(np.minimum(np.arange(ww), np.arange(ww)[::-1])[None, :], np.minimum(np.arange(hh), np.arange(hh)[::-1])[:, None])
+            cover *= np.clip(edge / 14, 0, 1)
+            size = (int(ww * abs(sc)), int(hh * abs(sc)))
+            patch = np.maximum(patch - model[y0:y1, x0:x1], 0)           # o ile chmura jest jaśniejsza od swojego nieba
+            lift = Image.fromarray(np.dstack([patch, cover * 255]).clip(0, 255).astype(np.uint8), 'RGBA')
+            if sc < 0: lift = lift.transpose(Image.FLIP_LEFT_RIGHT)
+            lift = np.asarray(lift.resize(size, Image.LANCZOS)).astype(np.float32)
+            tx, ty = int(tx), int(ty); c = lift[..., 3:] / 255 * 0.85
+            rows_img[ty:ty + size[1], tx:tx + size[0]] = rows_img[ty:ty + size[1], tx:tx + size[0]] + lift[..., :3] * c
     alpha = np.asarray(mimg.filter(ImageFilter.GaussianBlur(12))).astype(np.float32) / 255
     alpha = np.clip(alpha * 1.6, 0, 1)
     if edge_only:

@@ -126,7 +126,7 @@ Ruiny Zamku:
   python narzedzia/tlo_krainy.py "assets/oryginaly/Złote ruiny z błękitnym portalem.png" --kraina 3 --trawa 814 --kafelek 64 --kamienie 870 --koniec 941 --wytnij 460 1400 --przejscie 160
   (--wytnij pomija łuk po lewej i filar po prawej, --przejscie płynnie łączy krawędzie)
 Zamek w Chmurach (ziemia z chmur, wieloryb tylko raz – usuwany z lustrzanej kopii):
-  python narzedzia/tlo_krainy.py "assets/oryginaly/Baśniowe królestwo chmur o zachodzie słońca.png" --kraina 4 --trawa 796 --kafelek 60 --kamienie 846 --koniec 941 --lustro --chmury --usun-w-odbiciu "1012,135 1060,105 1200,98 1290,86 1380,76 1505,86 1522,118 1560,152 1645,146 1672,165 1650,258 1600,288 1520,258 1450,268 1440,300 1452,372 1395,378 1330,322 1250,312 1232,345 1200,358 1130,345 1120,300 1060,240 1008,198" --stonuj 0.65 0.8 --wnetrze b2ace8 0.8
+  python narzedzia/tlo_krainy.py "assets/oryginaly/Baśniowe królestwo chmur o zachodzie słońca.png" --kraina 4 --trawa 796 --kafelek 60 --kamienie 846 --koniec 941 --lustro --chmury --usun-w-odbiciu "1012,135 1060,105 1200,98 1290,86 1380,76 1505,86 1522,118 1560,152 1645,146 1672,165 1650,258 1600,288 1520,258 1450,268 1440,300 1452,372 1395,378 1330,322 1250,312 1232,345 1200,358 1130,345 1120,300 1060,240 1008,198" --obloki "560,0,825,84:1190,190,-1.25 1190,0,1390,88:1060,130,0.8" --stonuj 0.65 0.8 --wnetrze b2ace8 0.8
   (--wnetrze: wnętrze ziemi w kolorze dołu chmur – bez widocznej granicy pod wierzchem)
 Kraina Zachodzącego Słońca (słońce tylko raz; ziemia rysowana osobnym skryptem):
   python narzedzia/tlo_krainy.py "assets/oryginaly/kraina zachodzącego słońca.jpg" --kraina 5 --trawa 868 --kamienie 900 --koniec 940 --lustro --usun-w-odbiciu "830,602 830,548 900,538 980,538 1050,548 1050,602" --usun-poziomo
