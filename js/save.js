@@ -32,8 +32,11 @@ const lastInSection = i => !LEVELS[i + 1] || LEVELS[i + 1].sekcja !== LEVELS[i].
 
 const Save = (() => {
   const KEY = 'kotek_postep';
-  const VER = 2;                              // 2 = krainy podzielone na poziomy
-  const fresh = () => ({ v: VER, unlocked: 0, stars: [], best: [], gold: [], ach: {}, stomps: 0, cats: {}, intro: false, shake: true });
+  const OLD_IDS = {                            // układ poziomów w zapisach bez listy `ids`
+    v1: ['las1', 'jaskinie1', 'ruiny1', 'chmury1', 'zachod1'],
+    v2: ['las1', 'las2', 'las3', 'las4', 'las5', 'jaskinie1', 'ruiny1', 'chmury1', 'zachod1'],
+  };
+  const fresh = () => ({ v: 3, ids: LEVELS.map(l => l.id), unlocked: 0, stars: [], best: [], gold: [], ach: {}, stomps: 0, cats: {}, intro: false, shake: true });
   let d = fresh();
 
   // Odczyt odporny na uszkodzony lub stary zapis: przyjmujemy tylko pola właściwego typu.
@@ -41,15 +44,15 @@ const Save = (() => {
     const raw = store.get(KEY, null);
     d = fresh();
     if (!raw || typeof raw !== 'object') return;
-    if (raw.v !== VER) {                      // zapis sprzed podziału: 5 krain po jednym poziomie
-      const at = [0, 1, 2, 3, 4].map(s => LEVELS.findIndex(l => l.sekcja === s));
-      for (const k of ['stars', 'gold', 'best']) {
-        const old = Array.isArray(raw[k]) ? raw[k] : [], now = [];
-        at.forEach((to, from) => { if (from < old.length) now[to] = old[from]; });
-        raw[k] = Array.from(now, v => v || 0);
-      }
-      raw.unlocked = at[Math.max(0, Math.min(4, raw.unlocked | 0))];
+    // Postęp jest zapisany razem z listą `id` poziomów, więc dokładanie nowych niczego nie przesuwa.
+    const ids = Array.isArray(raw.ids) ? raw.ids : raw.v === 2 ? OLD_IDS.v2 : OLD_IDS.v1;
+    const at = ids.map(id => LEVELS.findIndex(l => l.id === id));
+    for (const k of ['stars', 'gold', 'best']) {
+      const old = Array.isArray(raw[k]) ? raw[k] : [], now = LEVELS.map(() => 0);
+      at.forEach((to, from) => { if (to >= 0) now[to] = old[from]; });
+      raw[k] = now;
     }
+    raw.unlocked = Math.max(0, at[Math.max(0, Math.min(at.length - 1, raw.unlocked | 0))]);
     const nums = a => (Array.isArray(a) ? a.slice(0, LEVELS.length).map(v => Math.max(0, v | 0)) : []);
     d.unlocked = Math.max(0, Math.min(LEVELS.length - 1, raw.unlocked | 0));
     d.stars = nums(raw.stars).map(v => v & 7);

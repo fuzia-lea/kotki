@@ -1,25 +1,30 @@
 // Czy wszystko da się zebrać? Przeszukuje krainę prawdziwą fizyką gry, kotem BEZ umiejętności
 // (umiejętności tylko dodają możliwości, więc wynik dotyczy każdego kota). Stworki są pomijane.
-// node narzedzia/testy/osiagalnosc.js [numer poziomu 1..9]   – bez numeru: wszystkie poziomy, odcinkami, równolegle
+// node narzedzia/testy/osiagalnosc.js [numer poziomu 1..13]   – bez numeru: wszystkie poziomy, odcinkami, równolegle
 const only = +process.argv[2];
 if (!only) {
   const { spawn } = require('child_process');
   const { LEVELS } = require('./atrapa.js');
   // każdy odcinek (od kamienia do kamienia) to osobne zadanie; naraz najwyżej połowa wątków procesora
   const jobs = LEVELS.flatMap((l, i) => Array.from({ length: l.map.join('').split('R').length }, (_, k) => [i + 1, k + 1])
-    .flatMap(a => l.escape && a[1] === 2 ? [0, 0.5, 1, 1.5].map(f => [...a, f]) : [a]));   // ucieczka przez liście: w czterech chwilach ich cyklu
+    .flatMap(a => {                                            // odcinek ucieczki z liśćmi lub migoczącymi kryształami: w czterech chwilach cyklu
+      const runes = l.map.flatMap(r => [...r].flatMap((ch, c) => ch === 'R' ? [c] : [])).sort((p, q) => p - q);
+      const from = a[1] > 1 ? runes[a[1] - 2] : 0, to = runes[a[1] - 1] ?? 1e9;
+      const live = l.escape && [...l.leaves, ...l.blinks].find(d => d.c >= from && d.c < to);
+      return live ? [0, 0.25, 0.5, 0.75].map(f => [...a, f * live.czas]) : [a];
+    }));
   const n = Math.max(2, Math.min(8, require('os').cpus().length >> 1));
   const next = () => { const a = jobs.shift(); if (a) spawn(process.execPath, [__filename, ...a], { stdio: 'inherit' }).on('exit', c => { if (c) process.exitCode = 1; next(); }); };
   for (let k = 0; k < n; k++) next();
 } else {
-  const { G, Input, CATS, loadLevel, overlap, STEP, Crumble, Mover, Log, Leaf } = require('./atrapa.js');
+  const { G, Input, CATS, loadLevel, overlap, STEP, Crumble, Mover, Log, Leaf, Blink } = require('./atrapa.js');
   const li = only - 1;
   G.catIndex = 0; loadLevel(li);
   const L = G.level, c = G.cat, T = 32;
   c.def = { ...c.def, ability: null };
   c.animate = () => {};
   // liście, jak płyty, zależą tylko od czasu; kłody w każdej próbie startują wynurzone (toną w trakcie skoku)
-  const moves = p => p instanceof Mover || p instanceof Leaf;
+  const moves = p => p instanceof Mover || p instanceof Leaf || p instanceof Blink;
   const allMovers = L.platforms.filter(moves), still = L.platforms.filter(p => !moves(p));
   const logs = L.platforms.filter(p => p instanceof Log);
   let movers = [];
@@ -27,7 +32,7 @@ if (!only) {
   const targets = [...G.treats.filter(t => !t.rotten).map(o => ({ o, s: 'T' })), ...G.golds.map(o => ({ o, s: 'Z' + (o.n + 1) }))];
   if (G.goldLitter) targets.push({ o: G.goldLitter, s: 'G' });
   const escape = !!G.goldLitter;
-  const odc = +process.argv[3] || 0, faza = +process.argv[4] || 0;   // dalsze parametry: tylko ten odcinek; chwila cyklu liści
+  const odc = +process.argv[3] || 0, faza = +process.argv[4] || 0;   // dalsze parametry: tylko ten odcinek; chwila cyklu liści i kryształów
   const pts = [L.spawn, ...G.runes.map(r => r.spawn).sort((a, b) => a.x - b.x)];
   // czoło chmury w chwili t, licząc od startu lub powrotu do kamienia (bez pchania ekranu przez kota)
   const front = []; if (escape) { let s = odc > 1 ? Math.max(0, pts[odc - 1].x - 230) : 0; for (let t = 0; t < 90; t += 0.1) { if (t > (odc > 1 ? 1.1 : 1.4)) s += 0.1 * c.phys.speed * (L.def.poscig[0] + L.def.poscig[1] * Math.min(1, s / L.pxW)); front.push(s); } }

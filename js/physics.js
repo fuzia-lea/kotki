@@ -15,7 +15,8 @@ function parseLevel(def, index) {
     sekcja: def.sekcja ?? def.land ?? index,  // sekcja = wielkość kota i grzybków, runa
     pxW: w * TILE, pxH: h * TILE,
     solid: new Uint8Array(w * h),
-    hazards: [], spawn: null, objects: [], platforms: [], winds: [],
+    ice: new Uint8Array(w * h),               // pola pokryte lodem (I): twarde i śliskie
+    hazards: [], spawn: null, objects: [], platforms: [], winds: [], stalactites: [],
   };
   for (let r = 0; r < h; r++) {
     for (let c = 0; c < w; c++) {
@@ -24,6 +25,8 @@ function parseLevel(def, index) {
       const y = r * TILE;
       switch (ch) {
         case '#': level.solid[r * w + c] = 1; break;
+        case 'I': level.solid[r * w + c] = level.ice[r * w + c] = 1; break;
+        case 'V': level.stalactites.push({ c, r }); break;
         case '^': level.hazards.push({ kind: 'thorns', c, r, x: x + 3, y: y + 16, w: TILE - 6, h: 16 }); break;
         case '~': level.hazards.push({ kind: 'puddle', c, r, x: x + 2, y: y + 22, w: TILE - 4, h: 10 }); break;
         case '=': {                                   // sąsiednie pola = jedna krusząca się platforma
@@ -41,6 +44,9 @@ function parseLevel(def, index) {
   for (const m of def.movers || []) level.platforms.push(new Mover(m, level.index));
   for (const d of def.logs || []) level.platforms.push(new Log(d));
   for (const d of def.leaves || []) level.platforms.push(new Leaf(d));
+  for (const d of def.blinks || []) level.platforms.push(new Blink(d));
+  level.stalactites = level.stalactites.map(d => new Stalactite(d));
+  level.platforms.push(...level.stalactites);     // po upadku można na nich stanąć
   for (const d of def.winds || []) level.winds.push(new Wind(d));
   // sąsiednie ciernie (kałuże) w jednym rzędzie tworzą jedno pnącze (bagno) – rysuje je pierwsze pole grupy
   let prev = null;
@@ -57,6 +63,14 @@ function isSolid(level, tx, ty) {
   if (tx < 0 || tx >= level.w) return true; // niewidzialne ściany po bokach
   if (ty < 0 || ty >= level.h) return false;
   return level.solid[ty * level.w + tx] === 1;
+}
+
+// Czy kotek stoi na lodzie (środek lub choć jedna łapka).
+function onIce(level, b) {
+  const r = Math.floor((b.y + b.h + 2) / TILE);
+  if (r < 0 || r >= level.h) return false;
+  const at = x => { const c = Math.floor(x / TILE); return c >= 0 && c < level.w ? r * level.w + c : 0; };
+  return level.ice[at(b.x + b.w / 2)] === 1;
 }
 
 function overlap(a, b) {

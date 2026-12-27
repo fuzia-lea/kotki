@@ -277,6 +277,97 @@ class Leaf {
   }
 }
 
+// Migoczący kryształ: w stałym rytmie jest i znika; zanim zniknie, ostrzegawczo mruga. Zależy tylko od `t`.
+const BLINK_ON = 0.64, BLINK_WARN = 0.55;                   // część cyklu, gdy istnieje; ile sekund mruga
+class Blink {
+  constructor(d) {
+    this.x0 = this.x = d.c * TILE; this.y = this.prevY = d.r * TILE; this.w = d.w * TILE; this.h = 14;
+    this.dx = 0; this.mx = 0; this.time = d.czas; this.faza = (d.faza || 0) * d.czas; this.t = 0;
+    this.hue = d.faza ? 1 : 0;                              // dwie barwy = dwa rytmy
+    this.update(0);
+  }
+  step() {}
+  update(dt) {
+    this.t += dt;
+    this.p = (this.t + this.faza) % this.time;
+    this.gone = this.p > this.time * BLINK_ON ? 1 : 0;
+  }
+  draw(ctx, t) {
+    const { x, y, w, h } = this, on = this.time * BLINK_ON, left = on - this.p;
+    const [rgb, a, b] = this.hue ? ['255,130,235', '#ffd9fb', '#b545c8'] : ['90,240,255', '#dffcff', '#2b93c9'];
+    const n = Math.round(w / 16);
+    const shape = () => {
+      ctx.beginPath(); ctx.moveTo(x + 3, y); ctx.lineTo(x + w - 3, y); ctx.lineTo(x + w, y + 5);
+      for (let i = 0; i <= n; i++) ctx.lineTo(x + w - w * i / n, y + (i % 2 ? h + 5 + hash(x + i) * 5 : h - 5));
+      ctx.lineTo(x, y + 5); ctx.closePath();
+    };
+    ctx.save();
+    if (this.gone) {                                        // zarys pokazuje, gdzie kryształ wróci
+      const back = Math.max(0, 1 - (this.time - this.p) / 0.4);
+      ctx.globalAlpha = 0.28 + back * 0.4; ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]);
+      shape(); ctx.stroke();
+    } else {
+      ctx.globalAlpha = Math.min(1, this.p / 0.12) * (left < BLINK_WARN ? 0.55 + 0.45 * Math.cos(left * 38) : 1);
+      glow(ctx, x + w / 2, y + 7, w * 0.75, rgb, 0.42 + Math.sin(t * 3 + x) * 0.06);
+      const g = ctx.createLinearGradient(0, y, 0, y + h + 8);
+      g.addColorStop(0, a); g.addColorStop(0.35, `rgb(${rgb})`); g.addColorStop(1, b);
+      ctx.fillStyle = g; shape(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1;     // szlif
+      ctx.beginPath(); ctx.moveTo(x + 3, y + 0.5); ctx.lineTo(x + w - 3, y + 0.5);
+      for (let i = 1; i < n; i++) { ctx.moveTo(x + w * i / n, y + 1); ctx.lineTo(x + w * (i + 0.5) / n, y + h - 4); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// Stalaktyt (V): gdy kotek nadbiega, drży, potem spada (wtedy rani), a wbity w ziemię staje się stopniem.
+const STAL_NEAR = 150, STAL_SHAKE = 0.6;
+class Stalactite {
+  constructor(d) {
+    this.x = d.c * TILE + 3; this.w = TILE - 6; this.h = 42; this.y0 = this.y = this.prevY = d.r * TILE - 2;
+    this.dx = 0; this.seed = d.c; this.reset();
+  }
+  reset() { this.state = 'wisi'; this.gone = 1; this.shake = 0; this.vy = 0; this.y = this.prevY = this.y0; }   // gone = nie da się stanąć
+  step() {}
+  update() {}
+  get falling() { return this.state === 'spada'; }
+  // osobno od update(): potrzebuje kotka i mapy; zwraca true w chwili uderzenia
+  fall(dt, level, cat) {
+    this.prevY = this.y;
+    if (this.state === 'wisi') {
+      if (dt && Math.abs(cat.cx - this.x - this.w / 2) < STAL_NEAR && cat.y > this.y) { this.state = 'drzy'; this.shake = STAL_SHAKE; Sfx.crumble(); }
+    } else if (this.state === 'drzy') {
+      if ((this.shake -= dt) <= 0) this.state = 'spada';
+    } else if (this.state === 'spada') {
+      this.vy = Math.min(620, this.vy + 1300 * dt);
+      this.y += this.vy * dt;
+      const c = Math.floor((this.x + this.w / 2) / TILE), r = Math.floor((this.y + this.h) / TILE);
+      if (r >= level.h + 2) { this.state = 'przepadl'; return false; }
+      if (isSolid(level, c, r)) { this.y = this.prevY = r * TILE - this.h + 6; this.state = 'lezy'; this.gone = 0; return true; }
+    }
+    return false;
+  }
+  draw(ctx, t) {
+    if (this.state === 'przepadl') return;
+    const { x, y, w, h } = this, sx = this.state === 'drzy' ? Math.sin(t * 80) * 1.6 : 0;
+    ctx.save(); ctx.translate(x + w / 2 + sx, y);
+    glow(ctx, 0, h * 0.5, 30, this.state === 'drzy' ? '255,210,110' : '255,185,90', this.state === 'drzy' ? 0.6 : 0.28);
+    const face = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.closePath(); ctx.fill(); };
+    const q = w / 2;
+    face([[-q, 0], [-q * 0.2, 0], [0, h], [-q * 0.75, h * 0.42]], '#ffd98a');     // trzy ścianki bursztynowego kryształu
+    face([[-q * 0.2, 0], [q * 0.45, 0], [0, h]], '#f2a63c');
+    face([[q * 0.45, 0], [q, 0], [q * 0.7, h * 0.38], [0, h]], '#a85f1c');
+    ctx.strokeStyle = 'rgba(255,246,215,0.85)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-q, 0.5); ctx.lineTo(q, 0.5); ctx.moveTo(-q * 0.2, 1); ctx.lineTo(0, h - 3); ctx.stroke();
+    if (this.state === 'drzy') {                                                   // sypiący się pył ostrzega z dołu
+      ctx.fillStyle = 'rgba(255,225,160,0.8)';
+      for (let i = 0; i < 6; i++) { const p = (t * 1.6 + i / 6) % 1; ctx.fillRect(-q + i * w / 6, h * 0.6 + p * 90, 2, 2); }
+    }
+    ctx.restore();
+  }
+}
+
 // ---------------------------------------------------------------- WIATR – słup powietrza unoszący kotka
 
 const WIND_LIFT = 200;

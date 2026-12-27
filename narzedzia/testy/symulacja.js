@@ -1,6 +1,7 @@
 // Symulacja rozgrywki w Node: node narzedzia/testy/symulacja.js
 const assert = require('assert');
 const { G, update, render, Input, LEVELS, loadLevel, setState, CATS, Save, STEP, step, storage, lastInSection, Music } = require('./atrapa.js');
+const at = id => LEVELS.findIndex(l => l.id === id);   // numer poziomu po stałym kluczu
 const ok = m => console.log('OK  ' + m);
 
 // 1) Render wszystkich ekranów bez wyjątków
@@ -12,6 +13,7 @@ for (let i = 0; i < LEVELS.length; i++) { loadLevel(i); setState('play'); step(3
 setState('end'); step(5); render();
 for (const l of LEVELS) assert(Music.TRACKS[l.muzyka], 'utwór ' + l.muzyka);
 assert.deepEqual([...LEVELS.slice(0, 5).map(l => l.muzyka)], ['las', 'las2', 'las3', 'las4', 'las5']);
+assert.deepEqual([...LEVELS.slice(5, 10).map(l => l.muzyka)], ['jaskinie', 'jaskinie2', 'jaskinie3', 'jaskinie4', 'jaskinie5']);
 ok('wszystkie ekrany i krainy się rysują, każdy poziom ma muzykę');
 
 // 2) Bot: idzie w prawo, skacze przed przepaścią/ścianą/przeszkodą, zbiera smaczki.
@@ -122,11 +124,11 @@ loadLevel(0); setState('play'); G.enemies.length = 0; stopNow();
 const th = G.level.hazards.find(q => q.kind === 'thorns'); G.cat.placeAt(th.x + th.w / 2, 12 * 32); step(2);
 assert(G.fails === 1 && G.cat.timeT === 0); step(100); assert.equal(G.cat.timeCd, 0); stopNow();
 // ruchome płyty, kruszące się kamienie, wiatr i zielona chmura
-loadLevel(6); setState('play'); const pm = G.level.platforms.find(p => p.mx); G.cat.placeAt(pm.x + pm.w / 2, pm.y - 6); step(30);
+loadLevel(at('ruiny1')); setState('play'); const pm = G.level.platforms.find(p => p.mx); G.cat.placeAt(pm.x + pm.w / 2, pm.y - 6); step(30);
 stopNow(); const px = pm.x; step(120); assert(pm.x === px && G.cat.onGround, 'płyta stoi'); step(420); assert(pm.x !== px);
-loadLevel(5); setState('play'); G.enemies.length = 0; const kr = G.level.platforms.find(p => 'shake' in p);
+loadLevel(at('jaskinie1')); setState('play'); G.enemies.length = 0; const kr = G.level.platforms.find(p => 'shake' in p);
 G.cat.placeAt(kr.x + kr.w / 2, kr.y - 6); step(1); stopNow(); step(240); assert(G.cat.onGround && !kr.gone, 'kamienie się nie kruszą');
-loadLevel(7); setState('play'); const wi = G.level.winds[0]; G.cat.placeAt(wi.x + wi.w / 2, 11 * 32); step(1); stopNow(); assert(!G.cat.windy);
+loadLevel(at('chmury1')); setState('play'); const wi = G.level.winds[0]; G.cat.placeAt(wi.x + wi.w / 2, 11 * 32); step(1); stopNow(); assert(!G.cat.windy);
 loadLevel(4); setState('play'); G.enemies.length = 0; step(240); const sc = G.scroll; stopNow(); const sc1 = G.scroll; step(200);
 assert(sc > 0 && G.scroll === sc1, 'chmura stoi'); render(); step(380); assert(G.scroll > sc1);
 // zjedzenie ostatniego smaczka w zatrzymanym czasie kończy krainę normalnie
@@ -136,15 +138,15 @@ assert(G.state === 'grow' && G.cat.timeT === 0); step(240); assert.equal(G.wave,
 ok('czas Fuzi: stoją stworki, sraczka, płyty, kamienie, wiatr i chmura; ciernie kłują; moc wraca po 8 s');
 
 // 5) Elementy krain
-G.catIndex = 0; loadLevel(5); setState('play'); G.enemies.length = 0;
+G.catIndex = 0; loadLevel(at('jaskinie1')); setState('play'); G.enemies.length = 0;
 const cr = G.level.platforms.find(p => 'shake' in p);
 G.cat.placeAt(cr.x + cr.w / 2, cr.y - 6); step(30); assert(G.cat.onGround && cr.shake > 0);
 step(70); assert(cr.gone > 0 && !G.cat.onGround); step(400); assert(cr.gone === 0);
-loadLevel(6); setState('play');
+loadLevel(at('ruiny1')); setState('play');
 const mv = G.level.platforms.find(p => p.mx);
 G.cat.placeAt(mv.x + mv.w / 2, mv.y - 6); step(20); const rel = G.cat.cx - mv.x; step(300);
 assert(G.cat.onGround && Math.abs(G.cat.cx - mv.x - rel) < 1.5, 'płyta niesie kota');
-loadLevel(7); setState('play');
+loadLevel(at('chmury1')); setState('play');
 const w = G.level.winds[0]; G.cat.placeAt(w.x + w.w / 2, 11 * 32); const y1 = G.cat.y; step(120); assert(G.cat.y < y1 - 100, 'wiatr unosi');
 loadLevel(0); setState('play');
 const sp = G.springs[0]; G.cat.placeAt(sp.x + 15, sp.y - 20); let hi = 1e9; for (let i = 0; i < 90; i++) { step(1); hi = Math.min(hi, G.cat.bottom); }
@@ -167,6 +169,29 @@ const bounce = held => { only(3); const b = G.springs[0]; G.golds.length = 0; G.
 const hiB = bounce(true), loB = bounce(false); assert(hiB > 5.2 && loB > 1.6 && loB < 2.8, `trampolina ${hiB} ${loB}`);
 ok('kłody, liście i trampoliny działają, a moc Fuzi je zatrzymuje');
 
+// 5c) Elementy Jaskiń: lód, migoczące kryształy, stalaktyty, lawina
+const slide = ice => {
+  only(at('jaskinie2')); G.level.hazards.length = 0; if (!ice) G.level.ice.fill(0);
+  G.cat.placeAt(37 * 32, 10 * 32); step(20); Input.held.right = true; step(70); Input.held.right = false;
+  const v = G.cat.vx; G.cat.vx = 150; const x = G.cat.x; step(150); return { v, dx: G.cat.x - x };
+};
+const iced = slide(true), dry = slide(false);
+assert(iced.dx > dry.dx * 3 && iced.dx < 110 && iced.v < dry.v + 1, `lód ${iced.dx} ${dry.dx}`); render();
+only(at('jaskinie3')); const bl = G.level.platforms.find(p => 'hue' in p);
+while (bl.gone || bl.p > 0.2) step(1);
+G.cat.placeAt(bl.x + bl.w / 2, bl.y - 4); step(20); assert(G.cat.onGround, 'kryształ niesie'); render();
+step(Math.ceil(2 / STEP)); assert(bl.gone && G.cat.bottom > bl.y + 10, 'kryształ znika'); render();
+G.catIndex = 1; only(at('jaskinie3')); const bl2 = G.level.platforms.find(p => 'hue' in p); while (bl2.gone || bl2.p > 0.2) step(1);
+G.cat.placeAt(bl2.x + bl2.w / 2, bl2.y - 4); step(20); stopNow(); step(440); assert(!bl2.gone && G.cat.onGround, 'kryształ czeka w zatrzymanym czasie');
+const under = () => { only(at('jaskinie4')); G.level.hazards.length = 0; const s = G.level.stalactites[0]; G.cat.placeAt(s.x + s.w / 2, 11 * 32); return s; };
+let st = under(); step(30); assert.equal(st.state, 'drzy'); render(); step(140); assert.equal(G.fails, 1, 'stalaktyt trafia stojącego kotka');
+step(120); assert.equal(st.state, 'wisi', 'po wpadce wisi od nowa');
+st = under(); step(30); G.cat.placeAt(st.x - 90, 11 * 32); step(200); assert(st.state === 'lezy' && G.fails === 0); render();
+G.cat.placeAt(st.x + st.w / 2, st.y - 6); step(20); assert(G.cat.onGround && Math.abs(G.cat.bottom - st.y) < 1.5, 'na leżącym można stanąć');
+st = under(); step(30); stopNow(); step(440); assert(st.state === 'drzy' && G.fails === 0, 'w zatrzymanym czasie nie spada');
+G.catIndex = 0; loadLevel(at('jaskinie5')); setState('play'); G.enemies.length = 0; render(); step(Math.ceil(5 / STEP)); assert(G.fails >= 1, 'lawina dogania'); render();
+ok('lód, kryształy, stalaktyty i lawina działają, a moc Fuzi je zatrzymuje');
+
 // 6) Przejście całej gry od zera: gwiazdki, złote rybki, mapa, finał, zapis
 const press = a => { Input.pressed[a] = true; step(1); };
 Save.reset(); G.catIndex = 0; setState('menu'); step(20);
@@ -174,7 +199,7 @@ press('confirm'); step(30); assert.equal(G.state, 'select');
 press('confirm'); step(40); assert.equal(G.state, 'intro');
 for (let i = 0; i < 3; i++) { press('confirm'); step(40); }
 assert.equal(G.state, 'card');
-const N = LEVELS.length, sizes = [];
+const GOLD = LEVELS.filter(l => !l.escape).length * 3, N = LEVELS.length, sizes = [];
 for (let li = 0; li < N; li++) {
   const last = lastInSection(li);
   step(60); press('confirm'); assert.equal(G.state, 'play'); assert.equal(G.levelIndex, li);
@@ -190,19 +215,28 @@ for (let li = 0; li < N; li++) {
   if (li === N - 1) break;
   assert.equal(G.state, last ? 'map' : 'path'); render(); step(40);
   if (last) assert.equal(G.landSel, LEVELS[li + 1].sekcja); else assert.equal(G.mapSel, li + 1);
-  press('confirm'); assert.equal(G.state, 'card');
+  press('confirm');
+  if (G.state === 'path') { step(40); assert.equal(G.mapSel, li + 1, 'nowa kraina zaczyna się od pierwszego poziomu'); press('confirm'); }
+  assert.equal(G.state, 'card');
 }
-assert.deepEqual([...sizes], [0.75, 0.75, 0.75, 0.75, 0.75, 1, 1.25, 1.5, 1.75]);
+assert.deepEqual([...sizes], LEVELS.map(l => [0.75, 1, 1.25, 1.5, 1.75][l.sekcja]));
 assert.equal(G.state, 'end'); render();
-assert.equal(Save.totalStars(), N * 3); assert.equal(Save.totalGold(), 24); assert(Save.allGold() && Save.data.ach.ulga && Save.data.ach.polow && Save.data.ach.gwiazdy);
+assert.equal(Save.totalStars(), N * 3); assert.equal(Save.totalGold(), GOLD); assert(Save.allGold() && Save.data.ach.ulga && Save.data.ach.polow && Save.data.ach.gwiazdy);
 assert.equal(+storage.kotek_best, Save.totalScore());
 Save.load(); assert.equal(Save.totalStars(), N * 3);
 storage.kotek_postep = '{"v":2,"stars":"x","unlocked":99,"gold":[null,900]}'; Save.load(); assert(Save.data.unlocked === N - 1 && Save.totalStars() === 0);
 // zapis sprzed podziału na poziomy: krainy trafiają na nowe miejsca, nic się nie blokuje
 storage.kotek_postep = '{"unlocked":3,"stars":[7,3,1,0,0,0],"gold":[7,1],"best":[500,400,300]}'; Save.load();
-assert.deepEqual([...Save.data.stars], [7, 0, 0, 0, 0, 3, 1, 0, 0]); assert(Save.data.unlocked === 7 && Save.data.best[5] === 400 && Save.data.gold[5] === 1);
+const J = at('jaskinie1'), R = at('ruiny1');
+assert(Save.data.stars[0] === 7 && Save.data.stars[J] === 3 && Save.data.stars[R] === 1 && Save.totalStars() === 6);
+assert(Save.data.unlocked === at('chmury1') && Save.data.best[J] === 400 && Save.data.gold[J] === 1);
+// zapis z dziewięcioma poziomami (v2) i zapis z listą id: dołożone poziomy niczego nie przesuwają
+storage.kotek_postep = '{"v":2,"unlocked":6,"stars":[7,7,7,7,7,3,1,0,0],"gold":[7,0,0,0,0,5]}'; Save.load();
+assert(Save.data.unlocked === R && Save.data.stars[4] === 7 && Save.data.stars[J] === 3 && Save.data.stars[R] === 1 && Save.data.gold[J] === 5 && Save.data.stars[J + 1] === 0);
+Save.flush(); Save.load(); assert(Save.data.unlocked === R && Save.data.stars[R] === 1);
+storage.kotek_postep = '{"v":3,"ids":["las1","ruiny1","nieznany"],"unlocked":1,"stars":[7,3,7]}'; Save.load(); assert(Save.data.unlocked === R && Save.data.stars[R] === 3 && Save.totalStars() === 5);
 storage.kotek_postep = '{"unlocked":0,"stars":[]}'; Save.load(); assert(Save.data.unlocked === 0 && Save.totalStars() === 0);
-ok(`cała gra: ${N * 3} gwiazdek, 24 złote rybki, zakończenie, stary i uszkodzony zapis`);
+ok(`cała gra: ${N * 3} gwiazdek, ${GOLD} złotych rybek, zakończenie, stary i uszkodzony zapis`);
 
 // 7) Ucieczka: stanie w miejscu = chmura dogania; pauza po utracie fokusu
 Save.reset(); loadLevel(4); setState('play'); G.enemies.length = 0; step(Math.ceil(5 / STEP)); assert(G.fails >= 1);

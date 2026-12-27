@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 function L(w, h = 14) {
   const g = Array.from({ length: h }, () => Array(w).fill('.'));
-  const movers = [], winds = [], logs = [], leaves = [];
+  const movers = [], winds = [], logs = [], leaves = [], blinks = [];
   const api = {
     // krusząca się platforma
     crumble(c0, c1, y) { for (let c = c0; c <= c1; c++) { if (g[h - y][c] !== '.') throw new Error(`zajete = c${c} y${y}`); g[h - y][c] = '='; } return api; },
@@ -16,6 +16,10 @@ function L(w, h = 14) {
     pool(c0, c1, y) { return api.ground(c0, c1, y - 1).row('~', c0, c1, y - 1); },
     // spadający liść: startuje w rzędzie y, opada o `ile` rzędów; dwa liście na zmianę, więc długo się nie czeka
     leaf(c, w, y, ile, czas) { for (const faza of [0, 0.5]) leaves.push({ c, r: h - y, w, ile, czas, faza }); return api; },
+    // lód na wierzchu istniejącej ziemi lub platformy (śliski)
+    ice(c0, c1, y) { for (let c = c0; c <= c1; c++) { if (g[h - y][c] !== '#') throw new Error(`lód bez ziemi c${c} y${y}`); g[h - y][c] = 'I'; } return api; },
+    // migoczący kryształ: faza 0 i 0.5 = dwa naprzemienne rytmy (na chwilę oba są widoczne)
+    blink(c, w, y, faza) { blinks.push({ c, r: h - y, w, czas: 3.2, faza }); return api; },
     // słup wiatru: kolumny c0..c1, od dołu mapy do rzędu yTop włącznie
     wind(c0, c1, yTop) { winds.push({ c: c0, r: h - 1 - yTop, w: c1 - c0 + 1, h: yTop + 1 }); return api; },
     ground(c0, c1, y) { for (let c = c0; c <= c1; c++) for (let r = h - y; r < h; r++) g[r][c] = '#'; return api; },
@@ -23,7 +27,7 @@ function L(w, h = 14) {
     ceil(c0, c1, rows) { for (let c = c0; c <= c1; c++) for (let r = 0; r < rows; r++) g[r][c] = '#'; return api; },
     at(ch, c, y) { if (g[h - 1 - y][c] !== '.') throw new Error(`zajete ${ch} c${c} y${y}`); g[h - 1 - y][c] = ch; return api; },
     row(ch, c0, c1, y) { for (let c = c0; c <= c1; c++) api.at(ch, c, y); return api; },
-    out() { return { map: g.map(r => r.join('')), movers, winds, logs, leaves }; },
+    out() { return { map: g.map(r => r.join('')), movers, winds, logs, leaves, blinks }; },
   };
   return api;
 }
@@ -125,6 +129,68 @@ levels.push(L(100)
   .at('W', 90, 4).at('T', 92, 2).at('T', 95, 2)
   .out());
 
+// Jaskinie 2. Lodowa Komora – śliski lód
+levels.push(L(100)
+  .ceil(0, 99, 2)
+  .ground(0, 13, 3).ice(8, 13, 3).at('P', 2, 3).at('T', 5, 3).at('T', 10, 3)
+  .ground(16, 30, 3).ice(18, 25, 3).at('R', 16, 3).at('T', 19, 3).row('^', 22, 23, 3).at('T', 22, 6).at('X', 26, 3).at('K', 29, 3)
+  .plat(24, 26, 6).at('T', 25, 6).plat(28, 30, 9).at('Z', 29, 9)
+  .ground(33, 45, 4).ice(36, 45, 4).at('R', 34, 4).at('T', 36, 4).at('W', 38, 6).at('T', 39, 4).at('T', 43, 4)
+  .ground(46, 50, 6).ice(46, 50, 6).at('T', 48, 6).plat(54, 57, 5).ice(54, 57, 5).at('T', 55, 5)
+  .ground(61, 74, 3).ice(66, 71, 3).at('R', 62, 3).at('K', 64, 3).at('T', 66, 3).at('M', 69, 3).at('X', 72, 3).at('T', 74, 3)
+  .plat(67, 69, 6).ice(67, 69, 6).at('T', 68, 6).plat(71, 73, 9).at('Z', 72, 9)
+  .ground(78, 99, 3).ice(81, 92, 3).at('R', 79, 3).row('^', 84, 85, 3).at('T', 84, 6).at('T', 88, 3).row('^', 91, 91, 3).at('T', 91, 6)
+  .crumble(87, 88, 6).plat(90, 92, 9).at('Z', 91, 9).at('K', 94, 3).at('X', 96, 3).at('T', 98, 3).at('T', 93, 3)
+  .out());
+
+// Jaskinie 3. Świecące Ogrody – migoczące kryształy
+levels.push(L(104)
+  .ceil(0, 103, 2)
+  .ground(0, 12, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).at('M', 10, 3)
+  .blink(14, 2, 3, 0).blink(18, 2, 3, 0.5).at('T', 14, 5).at('T', 18, 5)
+  .ground(22, 33, 3).at('R', 23, 3).at('T', 26, 3).at('X', 29, 3).at('K', 32, 3).at('W', 30, 6)
+  .blink(26, 2, 6, 0).blink(29, 2, 9, 0.5).at('Z', 30, 9)
+  .blink(35, 2, 4, 0).blink(38, 2, 5, 0.5).blink(42, 2, 5, 0).at('T', 35, 6).at('T', 39, 7).at('T', 42, 7)
+  .ground(45, 58, 5).at('R', 46, 5).row('^', 49, 50, 5).at('T', 49, 8).at('M', 52, 5).at('X', 54, 5).at('T', 55, 5).at('K', 57, 5)
+  .blink(60, 2, 5, 0.5).blink(64, 2, 4, 0).at('T', 61, 6).at('T', 65, 6)
+  .ground(68, 80, 3).at('R', 69, 3).at('T', 71, 3).at('K', 73, 3).at('T', 75, 3).at('W', 77, 6).at('X', 78, 3)
+  .plat(73, 75, 6).at('T', 74, 6).blink(77, 2, 9, 0).at('Z', 78, 9)
+  .blink(82, 2, 3, 0).crumble(85, 86, 4).blink(88, 2, 4, 0.5).at('T', 82, 5).at('T', 88, 6)
+  .ground(91, 103, 3).at('R', 92, 3).at('T', 94, 3).row('~', 96, 97, 3).at('T', 96, 6).at('T', 99, 3).at('K', 101, 3).at('T', 102, 3)
+  .blink(93, 2, 6, 0).plat(97, 99, 9).at('Z', 98, 9)
+  .out());
+
+// Jaskinie 4. Bursztynowa Kopalnia – spadające stalaktyty (V pod stropem)
+levels.push(L(106)
+  .ceil(0, 105, 2)
+  .ground(0, 14, 3).at('P', 2, 3).at('T', 5, 3).at('V', 9, 11).at('T', 9, 3).at('V', 11, 11).at('T', 13, 3)
+  .ground(17, 32, 3).at('R', 18, 3).at('T', 21, 3).at('V', 23, 11).at('T', 24, 3).at('V', 26, 11).at('X', 27, 3).at('V', 29, 11).at('T', 30, 3).at('K', 31, 3)
+  .plat(19, 21, 6).at('T', 20, 6).crumble(16, 17, 9).at('Z', 17, 9)
+  .ground(33, 45, 5).at('R', 34, 5).row('^', 36, 37, 5).at('T', 36, 8).at('V', 40, 11).at('T', 40, 5).at('W', 42, 8).at('T', 43, 5).at('M', 44, 5)
+  .plat(49, 51, 5).at('V', 50, 11).at('T', 50, 5)
+  .ground(54, 68, 4).at('R', 55, 4).at('T', 57, 4).at('T', 60, 4).at('K', 62, 4).at('X', 65, 4).at('V', 66, 11).at('T', 67, 4)
+  .plat(58, 60, 7).at('T', 59, 7).plat(62, 64, 10).at('Z', 63, 10)
+  .move(70, 2, 4, 4, 0, 5).at('T', 72, 6)
+  .ground(77, 105, 3).at('R', 78, 3).at('V', 81, 11).at('T', 82, 3).at('V', 84, 11).at('T', 85, 3).row('~', 87, 88, 3).at('T', 87, 6)
+  .at('X', 90, 3).at('K', 92, 3).plat(90, 92, 6).crumble(94, 95, 9).at('Z', 95, 9).at('V', 97, 11).at('T', 96, 3).at('M', 98, 3)
+  .at('T', 99, 3).at('V', 101, 11).at('T', 103, 3)
+  .out());
+
+// Jaskinie 5. Ucieczka z Głębin – goni lawina kryształów
+levels.push(L(150)
+  .ceil(0, 149, 2)
+  .ground(0, 18, 3).ice(12, 17, 3).at('P', 5, 3).at('T', 10, 3).at('T', 13, 3)
+  .ground(22, 34, 3).at('T', 24, 3).row('^', 26, 26, 3).at('T', 26, 6).at('V', 31, 11).at('T', 32, 3)
+  .blink(36, 3, 3, 0).blink(40, 3, 3, 0.5).at('T', 37, 5).at('T', 41, 5)
+  .ground(44, 58, 3).ice(53, 58, 3).at('R', 45, 3).at('T', 47, 3).at('M', 50, 3).at('T', 53, 3).at('T', 56, 3)
+  .crumble(61, 64, 4).at('T', 62, 5).crumble(66, 69, 5).at('T', 67, 6)
+  .ground(72, 86, 4).at('R', 73, 4).at('T', 75, 4).at('T', 78, 4).at('V', 79, 11).row('^', 82, 83, 4).at('T', 82, 7)
+  .ground(88, 96, 6).at('T', 90, 6).at('T', 94, 6)
+  .ground(97, 110, 3).at('R', 98, 3).at('T', 101, 3).at('M', 104, 3).at('T', 107, 3).at('V', 108, 11)
+  .crumble(112, 115, 3).at('T', 113, 4).blink(117, 3, 3, 0).blink(121, 3, 3, 0.5).at('T', 118, 5).at('T', 122, 5)
+  .ground(125, 149, 3).at('R', 126, 3).at('T', 129, 3).row('^', 132, 133, 3).at('T', 132, 6).at('T', 137, 3).at('T', 139, 3).at('G', 143, 3)
+  .out());
+
 // 3. Ruiny Zamku
 levels.push(L(104)
   .ground(0, 14, 2).ground(9, 9, 5).at('P', 2, 2).at('T', 5, 2).at('T', 7, 2).at('T', 9, 5)
@@ -178,7 +244,8 @@ levels.push(L(116)
 
 // Sekcje (krainy). Docelowo każda ma 4 poziomy i ucieczkę; na razie pełny jest Las.
 const SECTIONS = ['Zaczarowany Las', 'Kryształowe Jaskinie', 'Ruiny Zamku', 'Zamek w Chmurach', 'Kraina Zachodzącego Słońca'];
-// Opisy poziomów. sekcja = numer krainy (od 0; wielkość kota), land = zestaw grafiki (bgN, tileN; od 0);
+const ID = ['las', 'jaskinie', 'ruiny', 'chmury', 'zachod'];
+// Opisy poziomów. goni = co ściga w ucieczce ('lawina'; bez pola: zielona chmura); sekcja = numer krainy (od 0; wielkość kota), land = zestaw grafiki (bgN, tileN; od 0);
 // poscig = prędkość chmury [początek, przyrost] jako część prędkości kota; hints = podpowiedzi pokazywane od kolumny c.
 // W podpowiedziach {umiejetnosc} zamienia się na opis zdolności wybranego kota.
 const META = [
@@ -199,8 +266,17 @@ const META = [
       { c: 22, t: 'Trzymaj skok podczas odbicia, żeby wskoczyć na mur' }, { c: 32, t: '' }] },
   { sekcja: 0, land: 8, name: 'Ucieczka przez Noc', subtitle: 'O jeden smaczek za dużo… Do Złotej Kuwety, biegiem!', required: 0, par: 36, muzyka: 'las5',
     escape: true, poscig: [0.54, 0.14], grzybki: [2, 9], hints: [{ c: 0, t: 'Biegnij! Zielona chmura jest tuż za tobą' }, { c: 14, t: '' }] },
-  { sekcja: 1, land: 1, name: 'Kryształowe Jaskinie', subtitle: 'Kryształy lśnią w ciemności. Coś tu chrupie…', required: 13, par: 65, muzyka: 'jaskinie',
+  { sekcja: 1, land: 1, name: 'Kryształowa Grota', subtitle: 'Kryształy lśnią w ciemności. Coś tu chrupie…', required: 13, par: 65, muzyka: 'jaskinie',
     grzybki: [2, 10, 8], hints: [{ c: 0, t: '' }, { c: 16, t: 'Popękane kamienie kruszą się pod łapkami. Nie stój na nich długo!' }, { c: 27, t: '' }] },
+  // tła poziomów 2–5 Jaskiń czekają na grafiki użytkownika; do tego czasu land: 1
+  { sekcja: 1, land: 1, name: 'Lodowa Komora', subtitle: 'Kto tu zostawił mokrą podłogę? I to taką zimną?', required: 13, par: 65, muzyka: 'jaskinie2',
+    grzybki: [10], hints: [{ c: 0, t: '' }, { c: 5, t: 'Lód jest śliski! Zwolnij wcześniej, bo łapki pojadą dalej' }, { c: 16, t: '' }] },
+  { sekcja: 1, land: 1, name: 'Świecące Ogrody', subtitle: 'Kryształy mrugają do kotka. Czasem trochę za długo.', required: 14, par: 75, muzyka: 'jaskinie3',
+    grzybki: [8, 2], hints: [{ c: 0, t: '' }, { c: 9, t: 'Kryształy znikają na chwilę. Gdy zaczną mrugać, skacz dalej!' }, { c: 22, t: '' }] },
+  { sekcja: 1, land: 1, name: 'Bursztynowa Kopalnia', subtitle: 'Prosimy nie miauczeć za głośno. Strop tego nie lubi.', required: 15, par: 75, muzyka: 'jaskinie4',
+    grzybki: [10, 2], hints: [{ c: 0, t: '' }, { c: 3, t: 'Drżący stalaktyt zaraz spadnie, nie stój pod nim! Na leżący można wskoczyć' }, { c: 16, t: '' }] },
+  { sekcja: 1, land: 1, name: 'Ucieczka z Głębin', subtitle: 'Jedno burczenie w brzuszku i runęła cała jaskinia. Biegiem!', required: 0, par: 38, muzyka: 'jaskinie5',
+    escape: true, goni: 'lawina', poscig: [0.55, 0.15], grzybki: [8, 2], hints: [{ c: 0, t: 'Biegnij! Lawina kryształów jest tuż za tobą' }, { c: 14, t: '' }] },
   { sekcja: 2, land: 2, name: 'Ruiny Zamku', subtitle: 'Stare mury pamiętają kocie łapki sprzed wieków.', required: 15, par: 65, muzyka: 'ruiny',
     grzybki: [1, 7, 6], hints: [{ c: 0, t: '' }, { c: 10, t: 'Latające płyty zabiorą cię wyżej' }, { c: 20, t: '' }] },
   { sekcja: 3, land: 3, name: 'Zamek w Chmurach', subtitle: 'Smaczki czekają wysoko, wśród obłoków.', required: 15, par: 70, muzyka: 'chmury',
@@ -218,10 +294,11 @@ const HEAD = `// Poziomy gry. WYGENEROWANE przez narzedzia/generuj_mapy.js – z
 //   ^  ciernie                  ~  bagno
 //   S  sprężynka                =  kruszące się kamienie
 //   Z  złota rybka (sekret)     G  Złota Kuweta (meta ucieczki)
-//   B  grzyb-trampolina
+//   B  grzyb-trampolina          I  lód (śliska ziemia)
+//   V  stalaktyt pod stropem
 //   P  start kotka
 // required = ile smaczków zebrać, par = czas (s) na gwiazdkę, grzybki = numery grafik mushroomN.png od lewej,
-// movers = ruchome płyty, winds = słupy wiatru, logs = pływające kłody, leaves = spadające liście, hints = podpowiedzi,
+// movers = ruchome płyty, winds = słupy wiatru, logs = pływające kłody, leaves = spadające liście, blinks = migoczące kryształy, hints = podpowiedzi,
 // sekcja = kraina (indeks w SECTIONS), land = zestaw grafiki (bgN, tileN; od 0).
 `;
 let out = HEAD + `\nconst SECTIONS = ${JSON.stringify(SECTIONS)};\n` + '\nconst LEVELS = [\n';
@@ -230,12 +307,12 @@ levels.forEach((lv, i) => {
   const cnt = ch => s.split(ch).length - 1;
   const n = { T: cnt('T'), X: cnt('X'), K: cnt('K'), R: cnt('R'), M: cnt('M'), W: cnt('W'), Z: cnt('Z') };
   console.log(`L${i + 1} ${META[i].name}: ${lv.map[0].length}x${lv.map.length} ${JSON.stringify(n)}`);
-  const m = META[i];
+  const m = { id: ID[META[i].sekcja] + META.slice(0, i + 1).filter(q => q.sekcja === META[i].sekcja).length, ...META[i] };   // id: stały klucz w zapisie gry
   if (n.T < m.required) throw new Error('za mało smaczków');
   if (!m.escape && n.Z !== 3) throw new Error('mają być 3 złote rybki');
   out += '  {\n';
   for (const [k, v] of Object.entries(m)) out += `    ${k}: ${JSON.stringify(v)},\n`;
-  for (const k of ['movers', 'winds', 'logs', 'leaves']) out += `    ${k}: ${JSON.stringify(lv[k])},\n`;
+  for (const k of ['movers', 'winds', 'logs', 'leaves', 'blinks']) out += `    ${k}: ${JSON.stringify(lv[k])},\n`;
   out += '    map: [\n';
   out += lv.map.map(r => `      '${r}',`).join('\n') + '\n    ],\n  },\n';
 });

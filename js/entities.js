@@ -127,7 +127,8 @@ class Cat {
       this.facing = this.dashDir;
     } else {
       const target = dir * p.speed;
-      const accel = this.onGround ? 1800 : 1200;
+      this.icy = this.onGround && !this.ride && onIce(level, this);
+      const accel = this.icy ? (dir ? 420 : 170) : this.onGround ? 1800 : 1200;   // lód: wolny rozpęd, długi poślizg
       if (this.vx < target) this.vx = Math.min(target, this.vx + accel * dt);
       else if (this.vx > target) this.vx = Math.max(target, this.vx - accel * dt);
       if (dir) this.facing = dir;

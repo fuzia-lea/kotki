@@ -271,6 +271,31 @@ function drawTiles(ctx, level, camX, camY) {
   }
 }
 
+// Lodowa skorupa na polach I: szklisty wierzch, odblaski i sople na brzegach.
+function drawIce(ctx, level, camX, t) {
+  const c0 = Math.max(0, Math.floor(camX / TILE)), c1 = Math.min(level.w - 1, Math.floor((camX + VIEW_W) / TILE));
+  for (let r = 0; r < level.h; r++) for (let c = c0; c <= c1; c++) {
+    if (!level.ice[r * level.w + c]) continue;
+    const x = c * TILE, y = r * TILE, ice = q => q >= 0 && q < level.w && level.ice[r * level.w + q];
+    const g = ctx.createLinearGradient(0, y - 2, 0, y + 20);
+    g.addColorStop(0, 'rgba(240,253,255,0.96)'); g.addColorStop(0.3, 'rgba(160,226,255,0.88)'); g.addColorStop(1, 'rgba(90,170,235,0.25)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(x, y - 1.5); ctx.lineTo(x + TILE + 0.5, y - 1.5); ctx.lineTo(x + TILE + 0.5, y + 13);
+    for (let i = 4; i >= 0; i--) ctx.lineTo(x + i * 8 - 4, y + (i % 2 ? 12 : 17 + hash(c * 5 + i) * 9));      // nierówne zacieki
+    ctx.lineTo(x, y + 13); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.3;
+    const k = hash(c * 3) * 12;
+    ctx.beginPath(); ctx.moveTo(x + 5 + k, y + 8); ctx.lineTo(x + 10 + k, y + 3); ctx.moveTo(x + 9 + k, y + 9); ctx.lineTo(x + 15 + k, y + 3); ctx.stroke();
+    for (const s of [-1, 1]) if (!ice(c + s) && !isSolid(level, c + s, r)) {                                   // sople na krawędzi
+      const e = s < 0 ? x : x + TILE;
+      ctx.fillStyle = 'rgba(205,243,255,0.9)';
+      for (const [o, l] of [[1, 15], [6, 9]]) { ctx.beginPath(); ctx.moveTo(e - s * o + 3, y + 2); ctx.lineTo(e - s * o - 3, y + 2); ctx.lineTo(e - s * o, y + 6 + l); ctx.fill(); }
+    }
+    const p = (t * 0.5 + hash(c * 7)) % 1;                                                                    // iskierka
+    if (p < 0.35) { const a = Math.sin(p / 0.35 * Math.PI), px = x + hash(c) * 28 + 2; ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(px - 3 * a, y + 3, 6 * a, 1); ctx.fillRect(px - 0.5, y + 3.5 - 3 * a, 1, 6 * a); }
+  }
+}
+
 // Obłoczki przed postaciami (tylko krainy z `fluff` w THEMES) – kot i przedmioty stoją W chmurach.
 function drawTilesFront(ctx, level, camX, t = 0) {
   const th = THEMES[level.index];

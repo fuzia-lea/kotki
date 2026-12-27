@@ -116,13 +116,42 @@ function drawChaseCloud(ctx, t) {
   }
 }
 
+// Lawina kryształów (Jaskinie): ściana koziołkujących odłamków, przed nią kurz i sypiące się okruchy.
+function drawAvalanche(ctx, t) {
+  const g = ctx.createLinearGradient(0, 0, 130, 0);
+  g.addColorStop(0, 'rgba(28,18,60,0.97)'); g.addColorStop(0.4, 'rgba(70,60,130,0.75)'); g.addColorStop(1, 'rgba(120,130,200,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 130, VIEW_H);
+  const PAL = [['#dffcff', '#58d8f0', '#1f7fae'], ['#ffe0fb', '#e07ae0', '#8636a4'], ['#e6e0ff', '#9a86f0', '#4c3aa8']];
+  for (let i = 0; i < 30; i++) {
+    const s = 14 + hash(i * 3) * 24, sp = 150 + hash(i) * 170;
+    const y = (hash(i + 9) * 500 + t * sp) % (VIEW_H + 90) - 45;          // odłamki walą się w dół…
+    const x = hash(i + 4) * 58 - 8 + Math.sin(t * 5 + i) * 5 + (y / VIEW_H) * 16;   // …i wysypują u podstawy
+    const [a, b, c] = PAL[i % 3];
+    ctx.save(); ctx.translate(x, y); ctx.rotate(t * (1.5 + hash(i + 2) * 3) * (i % 2 ? 1 : -1) + i);
+    const f = (p, col) => { ctx.fillStyle = col; ctx.beginPath(); p.forEach(([u, v], k) => (k ? ctx.lineTo(u * s, v * s) : ctx.moveTo(u * s, v * s))); ctx.closePath(); ctx.fill(); };
+    f([[0, -1], [-0.42, -0.45], [-0.3, 0.7], [0, 0.5]], a); f([[0, -1], [0.42, -0.45], [0, 0.5]], b); f([[0.42, -0.45], [0.34, 0.6], [0, 0.95], [-0.3, 0.7], [0, 0.5]], c);
+    ctx.restore();
+  }
+  for (let i = 0; i < 14; i++) {                                            // kłęby pyłu
+    const p = (t * 0.9 + hash(i + 20)) % 1, y = VIEW_H * (0.35 + 0.65 * hash(i + 40)), x = 45 + p * 75;
+    ctx.fillStyle = `rgba(200,205,240,${0.32 * (1 - p)})`;
+    ctx.beginPath(); ctx.arc(x, y, 9 + p * 20, 0, Math.PI * 2); ctx.fill();
+  }
+  for (let i = 0; i < 16; i++) {                                            // okruchy sypiące się ze stropu
+    const x = hash(i + 60) * VIEW_W, y = (t * (170 + hash(i) * 120) + hash(i + 70) * 500) % (VIEW_H + 40) - 20;
+    ctx.fillStyle = PAL[i % 3][i % 2]; ctx.globalAlpha = 0.6; ctx.fillRect(x, y, 2.5, 5); ctx.globalAlpha = 1;
+  }
+}
+// Co goni kotka: pole `goni` w levels.js (domyślnie zielona chmura).
+function drawChaser(ctx, t, L) { (L.goni === 'lawina' ? drawAvalanche : drawChaseCloud)(ctx, t); }
+
 function drawEscapeHUD(ctx, g) {
   const x0 = 120, w = 400, goal = g.goldLitter.x;
   panel(ctx, x0 - 14, 8, w + 50, 32);
   ctx.fillStyle = 'rgba(255,255,255,0.18)'; roundRect(ctx, x0, 21, w, 6, 3);
   const k = Math.max(0, Math.min(1, g.cat.cx / goal)), q = Math.max(0, Math.min(1, g.scroll / goal));
   ctx.fillStyle = '#ffe36b'; roundRect(ctx, x0, 21, Math.max(6, w * k), 6, 3);
-  ctx.fillStyle = '#9fd23c'; roundRect(ctx, x0, 21, Math.max(6, w * q), 6, 3);
+  ctx.fillStyle = LEVELS[g.levelIndex].goni === 'lawina' ? '#8fb6ff' : '#9fd23c'; roundRect(ctx, x0, 21, Math.max(6, w * q), 6, 3);
   const img = Assets.get('cat_' + g.cat.def.id);
   if (img) ctx.drawImage(img, 256, 0, 256, 256, x0 + w * k - 14, 7, 28, 28);
   const lit = g.goldLitter.backImg;

@@ -100,6 +100,21 @@ SONGS['las5'] = odmiana('las', tempo=432, key=62,       # Ucieczka przez Noc: ta
           ('A', 'staccato:ost trabki:mel- fagot:mel- puzony:akcent kontrabas:bas taiko3 kotly'), ('B', 'staccato:ost smyczki:mel fiddle:mel whistle:mel+ rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 klaski gliss', 2),
           ('A', 'staccato:ost gitara:ost smyczki:mel fiddle:mel trabki:mel3 chor puzony:akcent rogi:kontra kontrabas:bas sub taiko3 rock2 kotly', 2), ('B', 'staccato:ost gitara:ost smyczki:mel fiddle:mel whistle:mel+ trabki:mel3 chor pad puzony:akcent rogi:kontra kontrabas:bas sub taiko3 rock2 kotly gliss', 2)])
 
+# Poziomy 2–5 Kryształowych Jaskiń: ta sama melodia co 'jaskinie'.
+SONGS['jaskinie2'] = odmiana('jaskinie', tempo=212, key=64,      # Lodowa Komora: chłodno i przestrzennie, dzwonki i flet
+    form=[('A', 'celesta:mel krysztal:echo cieply:cicho'), ('A', 'flet:mel celesta:arp krysztal:echo cieply:cicho kontrabas:bas'), ('B', 'flet:mel skrzypce:mel3 harfa chorO pad kontrabas:bas sub taiko1 dzwonki:blask gliss'),
+          ('A', 'pozytywka:mel+ glos:mel cieply:cicho dzwonki:blask'), ('B', 'smyczki:mel flet:mel celesta:mel+ harfa chorO pad kontrabas:bas sub taiko1 bodhran dzwonki:blask gliss')])
+SONGS['jaskinie3'] = odmiana('jaskinie', tempo=258, key=59,      # Świecące Ogrody: lekki, taneczny puls migoczących kryształów
+    form=[('A', 'pizz:mel krysztal:echo synteza:ost'), ('A', 'pizz:mel klarnet:mel krysztal:echo basSyn:puls rock1 klaski'), ('B', 'glos:mel celesta:mel+ synteza:ost basSyn:puls chorO pad sub rock2 klaski gliss'),
+          ('A', 'celesta:mel harfa glos:mel cieply:cicho'), ('B', 'synteza:ost krysztal:echo smyczki:mel glos:mel klarnet:mel3 basSyn:puls pad sub rock2 klaski dzwonki:blask gliss')])
+SONGS['jaskinie4'] = odmiana('jaskinie', tempo=228, key=55,      # Bursztynowa Kopalnia: ciepło i rytmicznie, jak kilofy
+    form=[('A', 'lutnia:arp wiolonczela:mel klaski'), ('A', 'lutnia:arp fiddle:mel fagot:mel- kontrabas:bas bodhran klaski'), ('B', 'dulcimer:arp fiddle:mel akordeon:mel3 rogi:kontra kontrabas:bas taiko2 bodhran klaski gliss'),
+          ('A', 'dulcimer:arp klarnet:mel wiolonczela:kontra cieply:cicho kontrabas:bas'), ('B', 'lutnia:arp smyczki:mel fiddle:mel rogi:kontra puzony:akcent pad staccato:ost kontrabas:bas sub taiko2 werbel klaski gliss')])
+SONGS['jaskinie5'] = odmiana('jaskinie', tempo=336, key=57,      # Ucieczka z Głębin: lawina, wielkie bębny i ciemny chór
+    form=[('A', 'staccato:ost basSyn:puls smyczki:mel taiko2 sub'), ('A', 'staccato:ost synteza:ost smyczki:mel trabki:mel- basSyn:puls kontrabas:bas sub taiko3 rock2'), ('B', 'staccato:ost gitara:ost smyczki:mel trabki:mel3 chor puzony:akcent kontrabas:bas sub taiko3 rock2 kotly gliss'),
+          ('A', 'krysztal:echo glos:mel chorO staccato:ost taiko2 kontrabas:bas'), ('B', 'staccato:ost gitara:ost synteza:ost smyczki:mel fiddle:mel trabki:mel3 rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 gliss'),
+          ('B', 'staccato:ost gitara:ost synteza:ost smyczki:mel fiddle:mel trabki:mel3 chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 kotly dzwony:blask gliss', 2)])
+
 
 class Song:
     def __init__(self, name):

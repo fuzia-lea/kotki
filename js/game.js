@@ -290,6 +290,7 @@ function respawn() {
   c.placeAt(G.checkpoint.x, G.checkpoint.y);
   c.facing = 1;
   c.invuln = 1.2;
+  for (const st of G.level.stalactites) st.reset();
   c.timeCd = 0;                             // po wpadce moc jest od razu gotowa
   if (LEVELS[G.levelIndex].escape) {      // ucieczka rusza od kamienia, z chwilą na oddech
     G.scroll = Math.max(0, c.cx - 230);
@@ -374,6 +375,10 @@ function updatePlay(dt) {
   G.levelTime += wdt;
 
   for (const pl of level.platforms) pl.update(wdt);
+  for (const st of level.stalactites) if (st.fall(wdt, level, c)) {
+    Sfx.shatter(); shake(3);
+    burst(st.x + st.w / 2, st.y + st.h - 6, '#ffd98a', 14, 130);
+  }
   for (const sp of G.springs) sp.update(dt);
   if (!stopped) for (const e of G.enemies) e.update(dt, level);
   if (G.comboT > 0 && (G.comboT -= wdt) <= 0) G.combo = 0;
@@ -536,6 +541,8 @@ function updatePlay(dt) {
     }
   }
 
+  for (const st of level.stalactites) if (!stopped && st.falling && c.invuln <= 0 && overlap(c.hurt, st)) { fail('Bęc! Stalaktyt!'); return; }
+
   // stworki
   for (const e of G.enemies) {
     if (e.asleep || !overlap(c, e)) continue;
@@ -554,8 +561,11 @@ function updatePlay(dt) {
     else G.scroll += escapeSpeed() * wdt;
     G.scroll = Math.min(level.pxW - VIEW_W, Math.max(G.scroll, c.cx - VIEW_W * 0.62));
     G.rumbleT -= wdt;
-    if (G.rumbleT <= 0) { Sfx.rumble(); G.rumbleT = 2.6; }
-    if (c.cx < G.scroll + 14) { fail('Dogoniła cię!'); return; }
+    const lawina = LEVELS[G.levelIndex].goni === 'lawina';
+    if (G.rumbleT <= 0) {
+      if (lawina) { Sfx.lawina(); shake(2.5); G.rumbleT = 1.1; } else { Sfx.rumble(); G.rumbleT = 2.6; }
+    }
+    if (c.cx < G.scroll + 14) { fail(lawina ? 'Lawina cię dopadła!' : 'Dogoniła cię!'); return; }
   }
 
   // sraczka
@@ -823,6 +833,7 @@ function renderWorld() {
   ctx.translate(-camX, -camY);
   for (const w of G.level.winds) w.draw(ctx, wt);
   drawTiles(ctx, G.level, camX, camY);
+  drawIce(ctx, G.level, camX, wt);
   for (const pl of G.level.platforms) if (onScreen(pl, camX)) pl.draw(ctx, wt);
   for (const sp of G.springs) if (onScreen(sp, camX)) sp.draw(ctx, wt);
   for (const hz of G.level.hazards) drawHazard(ctx, hz, wt);
@@ -837,7 +848,7 @@ function renderWorld() {
   for (const e of G.enemies) e.draw(ctx);
   if (G.wave) {                                    // zatrzymany czas: wszystko poza Fuzią blednie
     drawTilesFront(ctx, G.level, camX, wt);
-    if (escape) { ctx.save(); ctx.translate(camX, camY); drawChaseCloud(ctx, wt); ctx.restore(); }
+    if (escape) { ctx.save(); ctx.translate(camX, camY); drawChaser(ctx, wt, LEVELS[G.levelIndex]); ctx.restore(); }
     drawStoppedWorld(ctx, camX, camY);
     // smaczki i przeszkody nadal działają, więc muszą być czytelne – zostają w kolorze
     for (const hz of G.level.hazards) drawHazard(ctx, hz, wt);
@@ -855,7 +866,7 @@ function renderWorld() {
   ctx.globalAlpha = 1;
   const blink = c.invuln > 0 && Math.floor(G.t * 12) % 2 === 0;
   if (G.poofT <= 0 && !blink) {
-    const v = c.visual((G.diarrhea > 0 || escape) && !timeStopped(), G.t);
+    const v = c.visual((G.diarrhea > 0 || (escape && !LEVELS[G.levelIndex].goni)) && !timeStopped(), G.t);
     let pose = v.pose;
     let m = v;
     if (G.litterT > 0) { pose = 'litter'; m = null; }
@@ -894,7 +905,7 @@ function renderWorld() {
   ctx.globalAlpha = 1;
   ctx.restore();
 
-  if (escape && !G.wave) drawChaseCloud(ctx, wt);
+  if (escape && !G.wave) drawChaser(ctx, wt, LEVELS[G.levelIndex]);
   drawHUD(ctx, G);
   if (G.state === 'play') drawHint(ctx, G);
 }
@@ -943,7 +954,7 @@ function frame(now) {
   const inWorld = G.state === 'play' || G.state === 'grow';
   document.body.classList.toggle('winieta', inWorld);
   document.body.classList.toggle('czas', inWorld && timeStopped());
-  document.body.classList.toggle('sraczka', inWorld && (G.diarrhea > 0 || !!LEVELS[G.levelIndex].escape));
+  document.body.classList.toggle('sraczka', inWorld && (G.diarrhea > 0 || (!!LEVELS[G.levelIndex].escape && !LEVELS[G.levelIndex].goni)));
   requestAnimationFrame(frame);
 }
 
@@ -952,7 +963,7 @@ function frame(now) {
 (function devShortcuts() {
   const k = location.hash.match(/kot=(\d)/);
   if (k) G.catIndex = Math.max(0, Math.min(2, +k[1] - 1));
-  const m = location.hash.match(/poziom=(\d)/);
+  const m = location.hash.match(/poziom=(\d+)/);
   if (m) {
     loadLevel(Math.max(0, Math.min(LEVELS.length - 1, +m[1] - 1)));
     setState('play');
@@ -970,6 +981,7 @@ function frame(now) {
       // #kol=N – kot stoi nad kolumną N (do podglądu dowolnego miejsca)
       const c = +kol[1], L = G.level;
       let r = 0;
+      while (r < L.h - 1 && isSolid(L, c, r)) r++;      // pod stropem jaskini
       while (r < L.h - 1 && !isSolid(L, c, r + 1)) r++;
       G.cat.placeAt(c * TILE + TILE / 2, (r + 1) * TILE);
       updateCamera(1, true);

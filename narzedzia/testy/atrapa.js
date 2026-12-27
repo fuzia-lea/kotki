@@ -33,7 +33,7 @@ vm.createContext(sandbox);
 const files = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/src="js\/(\w+)\.js"/g)].map(m => m[1]);
 let code = files.map(f => fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8')).join('\n;\n');
 // Kod w funkcji: zwykłe zmienne lokalne zamiast wolnego obiektu globalnego vm (kilkanaście razy szybciej).
-code = '(function (Math, JSON, performance, localStorage) {\n' + code + '\n;globalThis.__ = { G, update, render, Input, LEVELS, loadLevel, setState, CATS, Save, Cat, Music, Sfx, Crumble, Mover, Log, Leaf, SECTIONS, levelsOf, lastInSection, overlap, startLevel, moveBody, ACHIEVEMENTS, store, CAT_SIZES };\n})(Math, JSON, performance, localStorage);';
+code = '(function (Math, JSON, performance, localStorage) {\n' + code + '\n;globalThis.__ = { G, update, render, Input, LEVELS, loadLevel, setState, CATS, Save, Cat, Music, Sfx, Crumble, Mover, Log, Leaf, Blink, Stalactite, SECTIONS, levelsOf, lastInSection, overlap, startLevel, moveBody, ACHIEVEMENTS, store, CAT_SIZES };\n})(Math, JSON, performance, localStorage);';
 vm.runInContext(code, sandbox, { filename: 'game-bundle.js' });
 const api = sandbox.__;
 const { update, Input } = api;

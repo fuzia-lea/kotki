@@ -31,6 +31,10 @@ const Music = (() => {
     las2: { ...TRACKS.las, bpm: 78, root: 50 }, las3: { ...TRACKS.las, bpm: 90, root: 57, lead: 'sine' },
     las4: { ...TRACKS.las, bpm: 84, root: 52, lead: 'sine', arp: 'triangle' }, las5: { ...TRACKS.las, bpm: 164, polka: true, lead: 'square' },
   });
+  Object.assign(TRACKS, {                       // tak samo poziomy 2–5 Kryształowych Jaskiń
+    jaskinie2: { ...TRACKS.jaskinie, bpm: 80, root: 52 }, jaskinie3: { ...TRACKS.jaskinie, bpm: 100, root: 59, arp: 'triangle' },
+    jaskinie4: { ...TRACKS.jaskinie, bpm: 90, root: 55, lead: 'triangle' }, jaskinie5: { ...TRACKS.jaskinie, bpm: 164, root: 57, polka: true, lead: 'square' },
+  });
   for (const k in TRACKS) TRACKS[k].mel = TRACKS[k].mel.split(' ');
 
   let on = store.get('kotek_muzyka', true) !== false;

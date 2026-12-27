@@ -3,7 +3,7 @@ Wrzuć tu pliki MP3 (albo OGG) o tych nazwach. Czego nie ma, to gra zagra melodi
 
   menu.mp3       menu i mapa krain
   las.mp3        Zaczarowany Las, poziom 1 (las2–las5.mp3 = poziomy 2–5)
-  jaskinie.mp3   Kryształowe Jaskinie
+  jaskinie.mp3   Kryształowe Jaskinie, poziom 1 (jaskinie2–jaskinie5.mp3 = poziomy 2–5)
   ruiny.mp3      Ruiny Zamku
   chmury.mp3     Zamek w Chmurach
   zachod.mp3     Kraina Zachodzącego Słońca
