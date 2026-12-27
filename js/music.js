@@ -1,5 +1,6 @@
 // Muzyka grana na żywo w kodzie (Web Audio) – każda kraina ma własną skalę, tempo i melodię.
 // Melodia: 64 ósemki (8 taktów). Liczba = stopień skali, '.' = pauza, '-' = przytrzymanie.
+// Własne utwory: plik assets/muzyka/<nazwa z TRACKS>.mp3 (albo .ogg) zastępuje melodię z kodu; gdy go brak, gra kod.
 // Podczas sraczki (setUrgent) utwór przyspiesza i dochodzi komiczny bas „um-pa”.
 
 const Music = (() => {
@@ -46,6 +47,44 @@ const Music = (() => {
     }
     return true;
   }
+  // --- własne pliki: zwykły element audio, bo z file:// przeglądarka nie pozwala przetwarzać dźwięku ---
+  const FILE_VOL = 0.32, EXT = ['mp3', 'ogg'];
+  const files = {};
+  function fileFor(name) {
+    if (files[name]) return files[name];
+    const f = files[name] = { el: null, state: 'missing' };
+    if (typeof Audio === 'undefined') return f;
+    f.state = 'loading';
+    const el = f.el = new Audio();
+    let n = 0;
+    el.loop = true; el.preload = 'auto'; el.volume = 0;
+    el.preservesPitch = el.mozPreservesPitch = el.webkitPreservesPitch = false;   // wolniej = niżej, szybciej = wyżej
+    el.addEventListener('canplay', () => { f.state = 'ok'; });
+    el.addEventListener('error', () => { if (++n < EXT.length) el.src = `assets/muzyka/${name}.${EXT[n]}`; else f.state = 'missing'; });
+    el.src = `assets/muzyka/${name}.${EXT[0]}`;
+    return f;
+  }
+  // Pilnuje plików: płynna głośność, wyciszanie poprzedniego utworu, tempo. Zwraca true, gdy bieżący utwór jest z pliku.
+  function runFiles() {
+    const audible = on && !Sfx.muted && !document.hidden && ready();
+    const cur = id ? fileFor(id) : null;
+    for (const name in files) {
+      const f = files[name], el = f.el;
+      if (f.state !== 'ok') continue;
+      const target = f === cur && audible ? FILE_VOL * (ducked ? 0.35 : 1) * (frozen ? 0.5 : 1) : 0;
+      if (target && el.paused && !f.starting) {
+        f.starting = true;
+        const p = el.play();
+        if (p && p.then) p.then(() => { f.starting = false; }, () => { f.starting = false; }); else f.starting = false;
+      }
+      const d = target - el.volume;
+      el.volume = Math.max(0, Math.min(1, Math.abs(d) < 0.02 ? target : el.volume + d * 0.18));
+      if (!target && !el.volume && !el.paused) { el.pause(); if (f !== cur) el.currentTime = 0; }
+      const rate = frozen ? 0.5 : urgent && !TRACKS[name].polka ? 1.2 : 1;
+      if (f === cur && el.playbackRate !== rate) el.playbackRate = rate;
+    }
+    return !!cur && cur.state !== 'missing';
+  }
   function setVolume() {
     if (gain) gain.gain.setTargetAtTime(on ? (ducked ? 0.35 : 1.1) : 0, ac.currentTime, 0.15);
     if (muffle) muffle.frequency.setTargetAtTime(frozen ? 420 : 20000, ac.currentTime, frozen ? 0.12 : 0.05);
@@ -89,6 +128,7 @@ const Music = (() => {
     }
   }
   function tick() {
+    if (runFiles()) { nextT = 0; return; }
     if (!id || !on || Sfx.muted || !ready()) return;
     const tr = TRACKS[id];
     if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;   // start lub powrót z uśpionej karty
@@ -102,6 +142,7 @@ const Music = (() => {
 
   return {
     TRACKS,
+    fromFile: name => !!files[name] && files[name].state === 'ok',
     get on() { return on; },
     get current() { return id; },
     play(name) { if (id !== name) { id = name; step = 0; urgent = false; } if (ready()) setVolume(); },

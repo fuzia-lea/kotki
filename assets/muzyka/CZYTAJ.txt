@@ -1,0 +1,15 @@
+WŁASNA MUZYKA
+Wrzuć tu pliki MP3 (albo OGG) o tych nazwach. Czego nie ma, to gra zagra melodią z kodu.
+
+  las.mp3        Zaczarowany Las, menu i mapa
+  jaskinie.mp3   Kryształowe Jaskinie
+  ruiny.mp3      Ruiny Zamku
+  chmury.mp3     Zamek w Chmurach
+  zachod.mp3     Kraina Zachodzącego Słońca
+  ucieczka.mp3   Wielka Ucieczka
+  final.mp3      zakończenie
+
+Utwory grają w pętli. Wystarczy 1–2 minuty, MP3 128 kb/s.
+Autorów i licencje wpisz do pliku autorzy.txt obok (po jednym w wierszu),
+np.  „Tytuł” – Autor, CC BY 4.0, adres strony
+Potem: python narzedzia/paczka.py – dopisze ich do CZYTAJ.txt w paczce.

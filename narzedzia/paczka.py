@@ -34,7 +34,25 @@ for name in re.findall(r"'(\w+)'", files):
     else:
         shutil.copy(png, OUT / 'assets')
 
-(OUT / 'CZYTAJ.txt').write_text('''KOTEK ZJE SMACZKI, CZY DOSTANIE SRACZKI
+# własna muzyka: assets/muzyka/<utwór>.mp3|ogg + autorzy.txt (dopisywani do CZYTAJ.txt)
+TRACKS = ['las', 'jaskinie', 'ruiny', 'chmury', 'zachod', 'ucieczka', 'final']
+MUSIC = ROOT / 'assets' / 'muzyka'
+songs = []
+for t in TRACKS:
+    f = next((MUSIC / f'{t}.{e}' for e in ('mp3', 'ogg') if (MUSIC / f'{t}.{e}').exists()), None)
+    if f:
+        (OUT / 'assets' / 'muzyka').mkdir(exist_ok=True)
+        shutil.copy(f, OUT / 'assets' / 'muzyka')
+        songs.append(f.name)
+authors = MUSIC / 'autorzy.txt'
+credit = authors.read_text(encoding='utf-8-sig').strip() if authors.exists() else ''
+if songs and not credit:
+    print('UWAGA: brak assets/muzyka/autorzy.txt – wpisz tam autorów i licencje utworów:', ', '.join(songs))
+music_note = 'Dźwięki powstają na żywo w kodzie (Web Audio).' if songs else 'Muzyka i dźwięki powstają na żywo w kodzie (Web Audio).'
+if songs and credit:
+    music_note += '\n\nMUZYKA\n' + credit
+
+(OUT / 'CZYTAJ.txt').write_text(f'''KOTEK ZJE SMACZKI, CZY DOSTANIE SRACZKI
 Baśniowa platformówka w przeglądarce
 
 URUCHOMIENIE
@@ -59,7 +77,7 @@ W każdej krainie czekają trzy gwiazdki i trzy ukryte złote rybki.
 
 TECHNIKA
 Czysty JavaScript i Canvas, bez bibliotek i silnika gry.
-Muzyka i dźwięki powstają na żywo w kodzie (Web Audio).
+{music_note}
 ''', encoding='utf-8-sig', newline='\r\n')
 
 ZIP.unlink(missing_ok=True)

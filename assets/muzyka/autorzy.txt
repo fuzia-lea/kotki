@@ -1,0 +1,3 @@
+Muzyka: oryginalne kompozycje przygotowane na potrzeby tej gry (narzedzia/komponuj.py).
+Brzmienia instrumentów: MuseScore_General SoundFont, licencja MIT –
+S. Christian Collins, Michael Cowgill, Frank Wen (FluidR3), Ethan Winer, Michael Schorsch.
