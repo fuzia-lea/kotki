@@ -64,7 +64,7 @@ G.cat.placeAt(lit.x + lit.w / 2, lit.y + lit.h); step(2); assert(G.litterT > 1);
 step(200); assert(G.diarrhea === 0 && G.score - s0 === 50);
 ok('sraczka: spóźnienie cofa do kamienia, kuweta daje +50');
 
-// 4) Umiejętności: Szprotek leci dalej, Fuzia przenika jako cień, Kłaczek opada wolniej
+// 4) Umiejętności: Szprotek leci dalej, Fuzia zatrzymuje czas, Kłaczek opada wolniej
 function jumpWith(ci, act) {
   G.catIndex = ci; loadLevel(0); setState('play'); G.enemies.length = 0; step(30);
   Input.pressed.jump = true; Input.held.jump = true;
@@ -97,25 +97,41 @@ assert.equal(runInto('grzybek', false).fails, 1);
 assert.equal(runInto('duszek', true).fails, 1);
 ok('zryw Szprotka usypia grzybki (+25), duszki i zwykły bieg to nadal wpadka');
 
-// Cień Fuzi: przebiega przez ciernie i stworka, potem się odnawia; w przepaść nadal się spada
-function shadowRun(use) {
-  G.catIndex = 1; loadLevel(0); setState('play');
-  const e = G.enemies.find(q => 'variant' in q); G.enemies = [e]; e.update = () => {};
-  const h = G.level.hazards.find(q => q.kind === 'thorns');
-  G.cat.placeAt(h.x - 20, 12 * 32); step(10);
-  e.x = h.x + 70; e.y = 12 * 32 - e.h;
-  Input.held.right = true; if (use) Input.pressed.ability = true;
-  step(110); Input.held.right = false;
-  return { fails: G.fails, passed: G.cat.x > e.x + e.w, asleep: e.asleep };
+// Zatrzymanie czasu Fuzi: świat stoi, kot biega, dotknięte stworki (także duszki) zasypiają
+const stopNow = () => { Input.pressed.ability = true; step(1); assert(G.cat.timeT > 3.9, 'moc rusza'); };
+function touchStopped(kind) {
+  G.catIndex = 1; loadLevel(0); setState('play'); G.level.hazards.length = 0; G.treats.length = 0;
+  const e = G.enemies.find(q => ('variant' in q) === (kind === 'grzybek')); G.enemies = [e];
+  G.cat.placeAt(5 * 32, 12 * 32); step(10); stopNow();
+  e.x = G.cat.x + G.cat.w + 40; e.y = G.cat.bottom - e.h; const x0 = e.x, t0 = G.levelTime, wt0 = G.wt;
+  step(60); assert(e.x === x0 && G.levelTime === t0 && G.wt === wt0, 'świat stoi');
+  render();
+  Input.held.right = true; step(80); Input.held.right = false; render();
+  return { asleep: e.asleep, fails: G.fails, passed: G.cat.x > e.x };
 }
-assert.deepEqual({ ...shadowRun(true) }, { fails: 0, passed: true, asleep: false });
-assert.equal(shadowRun(false).fails, 1);
-shadowRun(true); step(30); assert(G.cat.shadowT === 0 && G.cat.shadowCd > 2);
-Input.pressed.ability = true; step(1); assert.equal(G.cat.shadowT, 0, 'moc musi się odnowić');
-step(370); Input.pressed.ability = true; step(1); assert(G.cat.shadowT > 0.9);
-render();
-G.cat.placeAt(15.9 * 32, 14 * 32); Input.pressed.ability = true; step(60); assert(G.fails >= 1, 'przepaść');
-ok('cień Fuzi przenika przez ciernie i stworki, odnawia się 3 s, przepaść nadal groźna');
+for (const k of ['grzybek', 'duszek']) assert.deepEqual({ ...touchStopped(k) }, { asleep: true, fails: 0, passed: true });
+step(350); assert(G.cat.timeT === 0 && G.cat.timeCd > 7); const lt = G.levelTime; step(12); assert(G.levelTime > lt, 'czas wraca');
+Input.pressed.ability = true; step(1); assert.equal(G.cat.timeT, 0, 'moc musi się odnowić');
+step(8 * 120); stopNow();
+// sraczka stoi, ale ciernie nadal kłują, a wpadka kończy zatrzymanie i odświeża moc
+loadLevel(0); setState('play'); G.enemies.length = 0; eat(); const d0 = G.diarrhea; stopNow(); step(240);
+assert(d0 - G.diarrhea < 0.02 && G.diarrhea > 4.9, 'sraczka stoi'); step(360); assert(G.diarrhea < 4.5, 'sraczka wraca');
+loadLevel(0); setState('play'); G.enemies.length = 0; stopNow();
+const th = G.level.hazards.find(q => q.kind === 'thorns'); G.cat.placeAt(th.x + th.w / 2, 12 * 32); step(2);
+assert(G.fails === 1 && G.cat.timeT === 0); step(100); assert.equal(G.cat.timeCd, 0); stopNow();
+// ruchome płyty, kruszące się kamienie, wiatr i zielona chmura
+loadLevel(2); setState('play'); const pm = G.level.platforms.find(p => p.mx); G.cat.placeAt(pm.x + pm.w / 2, pm.y - 6); step(30);
+stopNow(); const px = pm.x; step(120); assert(pm.x === px && G.cat.onGround, 'płyta stoi'); step(420); assert(pm.x !== px);
+loadLevel(1); setState('play'); G.enemies.length = 0; const kr = G.level.platforms.find(p => 'shake' in p);
+G.cat.placeAt(kr.x + kr.w / 2, kr.y - 6); step(1); stopNow(); step(240); assert(G.cat.onGround && !kr.gone, 'kamienie się nie kruszą');
+loadLevel(3); setState('play'); const wi = G.level.winds[0]; G.cat.placeAt(wi.x + wi.w / 2, 11 * 32); step(1); stopNow(); assert(!G.cat.windy);
+loadLevel(5); setState('play'); G.enemies.length = 0; step(240); const sc = G.scroll; stopNow(); const sc1 = G.scroll; step(200);
+assert(sc > 0 && G.scroll === sc1, 'chmura stoi'); render(); step(380); assert(G.scroll > sc1);
+// zjedzenie ostatniego smaczka w zatrzymanym czasie kończy krainę normalnie
+loadLevel(0); setState('play'); G.enemies.length = 0; stopNow(); G.collected = LEVELS[0].required - 1;
+const lastT = G.treats.find(t => !t.rotten); G.cat.placeAt(lastT.cx, lastT.y + lastT.h + 4); step(1);
+assert(G.state === 'grow' && G.cat.timeT === 0); step(240); assert.equal(G.wave, null); render();
+ok('czas Fuzi: stoją stworki, sraczka, płyty, kamienie, wiatr i chmura; ciernie kłują; moc wraca po 8 s');
 
 // 5) Elementy krain
 G.catIndex = 0; loadLevel(1); setState('play'); G.enemies.length = 0;

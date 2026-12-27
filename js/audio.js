@@ -75,8 +75,11 @@ const Sfx = (() => {
     jump()  { tone(320, 0.14, 'square', 0.12, 640); },
     // kolejne smaczki zjedzone szybko po sobie brzmią coraz wyżej (n = długość serii)
     treat(n = 0) { const k = Math.pow(2, [0, 2, 4, 7, 9, 12][Math.min(n, 5)] / 12); tone(880 * k, 0.08, 'sine', 0.3); tone(1320 * k, 0.14, 'sine', 0.3, null, 0.07); },
-    shadow()    { tone(620, 0.5, 'sine', 0.2, 150); tone(930, 0.45, 'triangle', 0.08, 220, 0.03); noise(0.4, 0.1, 700, 0, 'lowpass'); },
-    shadowEnd() { tone(180, 0.22, 'sine', 0.18, 520); },
+    // zatrzymanie czasu: opadający „zjazd”, głęboki dzwon, potem tykanie i powrót w górę
+    timeStop() { tone(1400, 0.7, 'sine', 0.22, 90); tone(700, 0.6, 'triangle', 0.12, 60); noise(0.5, 0.25, 500, 0, 'lowpass'); [196, 392, 587].forEach(f => tone(f, 1.6, 'sine', 0.13, null, 0.12)); },
+    tick(n)    { tone(n % 2 ? 1500 : 2000, 0.05, 'square', 0.07); noise(0.03, 0.12, 3500); },
+    timeGo()   { tone(110, 0.4, 'sine', 0.25, 1300); noise(0.35, 0.2, 2500, 0.05); [784, 1175, 1568].forEach((f, i) => tone(f, 0.5, 'sine', 0.12, null, 0.25 + i * 0.05)); },
+    timeReady(){ tone(1175, 0.18, 'sine', 0.12); tone(1760, 0.3, 'sine', 0.12, null, 0.08); },
     dash()  { noise(0.2, 0.3, 1800); tone(700, 0.16, 'sawtooth', 0.07, 220); },
     spring(){ tone(220, 0.28, 'triangle', 0.35, 900); tone(330, 0.2, 'sine', 0.2, 1200, 0.05); },
     crumble(){ noise(0.3, 0.22, 500, 0, 'lowpass'); noise(0.2, 0.18, 900, 0.18, 'lowpass'); },

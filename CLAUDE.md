@@ -7,7 +7,7 @@ Użytkownik pisze po polsku – odpowiadaj po polsku. Przy dłuższej pracy poda
 ## Fabuła i zasady (ustalone z użytkownikiem)
 - Świat fantasy, tajemniczy ale pozytywny, humor przez motyw sraczki.
 - 3 koty do wyboru: **Szprotek** (szary, żółte świecące oczy), **Fuzia** (czarna, fioletowe świecące oczy), **Kłaczek** (rudo-kremowy – grafika użytkownika, zielone świecące oczy).
-- Umiejętności: **Szprotek** zryw (Shift/X/K; w trakcie zrywu dotknięcie usypia grzybki, ale nie duszki), **Fuzia** cienista postać (te same klawisze; 1 s przenika przez stworki, ciernie i bagno, odnawia się 3 s – `SHADOW_TIME`, `SHADOW_COOLDOWN`; przepaść i chmura nadal groźne), **Kłaczek** szybowanie (przytrzymany skok). Tylko ułatwiają – każda kraina i każda złota rybka jest osiągalna bez nich (`osiagalnosc.js`).
+- Umiejętności: **Szprotek** zryw (Shift/X/K; w trakcie zrywu dotknięcie usypia grzybki, ale nie duszki), **Fuzia** zatrzymanie czasu (te same klawisze; 4 s, odnawia się 8 s – `TIME_STOP`, `TIME_COOLDOWN`; stoją stworki, płyty, kruszące się kamienie, wiatr, chmura, odliczanie sraczki i zegar krainy; dotknięte stworki, także duszki, zasypiają; ciernie, bagno i przepaść nadal groźne; po wpadce moc od razu gotowa; ma być widowiskowa i najatrakcyjniejsza – życzenie użytkownika, wcześniejszy „cień” odrzucony), **Kłaczek** szybowanie (przytrzymany skok). Tylko ułatwiają – każda kraina i każda złota rybka jest osiągalna bez nich (`osiagalnosc.js`).
 - Finał po krainie 5: **Wielka Ucieczka** (`LEVELS[5]`, `escape: true`, grafika krainy 5) – ekran sam jedzie, z lewej goni zielona chmura, metą jest Złota Kuweta (`G`). Bez bossa (decyzja użytkownika).
 - Mapa krain, gwiazdki (ukończenie / czas `par` / bez wpadek), 3 ukryte złote rybki na krainę (`Z`, komplet 15 = korony), 12 odznak. Rekord = suma najlepszych wyników krain.
 - Nowe elementy: Las sprężynki `S`, Jaskinie kruszące się kamienie `=`, Ruiny ruchome płyty (`movers`), Chmury wiatr (`winds`), Zachód wszystko naraz.
@@ -27,6 +27,7 @@ Użytkownik pisze po polsku – odpowiadaj po polsku. Przy dłuższej pracy poda
 - `js/levels.js` – mapy ASCII (`#` ziemia, `T` smaczek, `X` zepsuty, `K` kuweta, `R` runa, `W` ognik, `M` grzybek, `^` ciernie, `~` kałuża, `P` start) + `required`, `par`, `grzybki` (numery grafik grzybków od lewej). Generowane przez `narzedzia/generuj_mapy.js`.
 - `js/physics.js` – kafelki 32 px, widok 640×360, kolizje AABB.
 - `js/entities.js` – Cat (fizyka + proceduralna animacja: galop 2–3,6 kroku/s, wybicie, lądowanie, płynne zawracanie, oddech, siadanie po 4 s), Treat, Poop, Litter, Rune, Mushroom (warianty 1–10), Wisp, przeszkody. `drawEyeGlow` rysuje świecenie oczu z `js/oczy_kotow.js`.
+- `js/czas.js` – efekty zatrzymania czasu Fuzi (`G.wave` fala, wyblakły świat, zegar, powidoki). Świat rysuje się według `G.wt` (staje), kot i HUD według `G.t`; w `updatePlay` `wdt` = upływ czasu świata.
 - `js/screens.js` – tła, kafelki (`tileN.png`/`tileN_top.png` jako paski 8 kafelków; w THEMES: `fillShift`, `topShift` – podniesienie wierzchu, `fluff` – obłoczki rysowane przed postaciami przez `drawTilesFront` (dryfują), `fillUnder` – wnętrze także pod postrzępionym wierzchem, poza platformami; `roundEnds` – boki ziemi i platform przycięte do puszystych łuków (`puffEdgeClip`/`withRoundEnds`); chmury: −12 / 18 px), menu, HUD.
 - `js/game.js` – stany (menu/help/select/card/play/pause/grow/end), logika, kamera, kurz spod łap.
 
@@ -54,7 +55,7 @@ Wymagają `python -m pip install pillow numpy scipy`. Dokładne polecenia są w 
 - `node narzedzia/testy/symulacja.js` – gra w Node z atrapą przeglądarki: render, bot przechodzi krainy, sraczka/kuweta/kupka, przejście całej gry, rekord.
 - `node narzedzia/testy/menu.js` – nawigacja klawiszami po menu i pauzie.
 - Zrzuty: Chrome headless `--screenshot --window-size=1280,720 --virtual-time-budget=1500` na `index.html#...`.
-- Skróty w adresie (potem F5): `#poziom=1..6` (6 = ucieczka), `#mapa`, `#wynik`, `#odznaki`, `#opcje`, `#wstep=1..3`, `&kot=1..3`, `&kol=N` (kot nad kolumną N), `&zapal`, `&pauza`, `&uspij`, `#sraczka`, `#kupka`, `#koniec`, `#wybor`, `#pomoc`.
+- Skróty w adresie (potem F5): `#poziom=1..6` (6 = ucieczka), `#mapa`, `#wynik`, `#odznaki`, `#opcje`, `#wstep=1..3`, `&kot=1..3`, `&kol=N` (kot nad kolumną N), `&zapal`, `&pauza`, `&uspij`, `&czas=0.3` (stopklatka zatrzymanego czasu, liczba = wiek fali w s), `#sraczka`, `#kupka`, `#koniec`, `#wybor`, `#pomoc`.
 
 ## Otwarte / do rozważenia
 - W tle chmur po wymazanym wielorybie niebo jest gładsze, z delikatnym pasem – użytkownik jeszcze nie ocenił.

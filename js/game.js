@@ -23,6 +23,8 @@ resize();
 const G = {
   state: 'menu',
   t: 0,
+  wt: 0,           // zegar świata: staje, gdy Fuzia zatrzyma czas
+  wave: null,      // fala zatrzymania czasu (js/czas.js)
   stateT: 0,
   best: Math.max(0, store.get('kotek_best', 0) | 0),
   catIndex: Math.min(2, Math.max(0, store.get('kotek_cat', 0) | 0)),
@@ -48,14 +50,15 @@ function setState(s) {
   G.state = s;
   G.stateT = 0;
   document.body.classList.toggle('playing', s === 'play');
-  // dotykowy przycisk umiejętności: błyskawica (zryw) albo księżyc (cień)
+  // dotykowy przycisk umiejętności: błyskawica (zryw) albo klepsydra (czas)
   const ab = CATS[G.catIndex].ability, btn = document.getElementById('tDash');
-  document.body.classList.toggle('dash', ab === 'dash' || ab === 'shadow');
-  if (btn) btn.textContent = ab === 'shadow' ? '☾' : '⚡\uFE0E';
+  document.body.classList.toggle('dash', ab === 'dash' || ab === 'time');
+  if (btn) btn.textContent = ab === 'time' ? '⏳\uFE0E' : '⚡\uFE0E';
   const inLevel = ['card', 'play', 'grow', 'result', 'pause'].includes(s);
   if (s === 'end') Music.play('final');
   else if (inLevel) Music.play(LEVELS[G.levelIndex].muzyka);
   else if (s !== 'options') Music.play('las');
+  Music.setFrozen(inLevel && timeStopped());
   Music.duck(s === 'pause' || s === 'options' || s === 'card');
 }
 
@@ -111,6 +114,7 @@ function loadLevel(i) {
   }
   // numer złotej rybki = kolejność od lewej (tak jest zapisywana w postępie)
   G.golds = G.golds.sort((a, b) => a.c - b.c).map((o, n) => new GoldFish(o, n, Save.hasGold(i, n)));
+  G.wave = null;
   G.poops = [];
   G.plopT = 0;
   G.collected = 0;
@@ -249,6 +253,7 @@ function floatText(x, y, str, color = '#fff') {
 function fail(msg) {
   if (G.poofT > 0 || G.state !== 'play') return;
   const c = G.cat;
+  if (timeStopped()) resumeTime();
   G.fails++;
   shake(5);
   Music.setUrgent(false);
@@ -266,6 +271,7 @@ function respawn() {
   c.placeAt(G.checkpoint.x, G.checkpoint.y);
   c.facing = 1;
   c.invuln = 1.2;
+  c.timeCd = 0;                             // po wpadce moc jest od razu gotowa
   if (LEVELS[G.levelIndex].escape) {      // ucieczka rusza od kamienia, z chwilą na oddech
     G.scroll = Math.max(0, c.cx - 230);
     G.scrollWait = 1.1;
@@ -327,6 +333,7 @@ function stomp(e) {
 }
 
 function startGrow() {
+  if (timeStopped()) resumeTime();
   const L = LEVELS[G.levelIndex];
   const bonus = Math.max(0, Math.round((L.par - G.levelTime) * 5));
   G.score += bonus;
@@ -343,13 +350,14 @@ function startGrow() {
 function updatePlay(dt) {
   const c = G.cat;
   const level = G.level;
-  G.levelTime += dt;
+  const stopped = timeStopped(), wdt = stopped ? 0 : dt;   // wdt – upływ czasu świata (bez kotka)
+  G.levelTime += wdt;
 
-  for (const pl of level.platforms) pl.update(dt);
+  for (const pl of level.platforms) pl.update(wdt);
   for (const sp of G.springs) sp.update(dt);
-  for (const e of G.enemies) e.update(dt, level);
-  if (G.comboT > 0 && (G.comboT -= dt) <= 0) G.combo = 0;
-  for (const p of G.poops) p.age += dt;
+  if (!stopped) for (const e of G.enemies) e.update(dt, level);
+  if (G.comboT > 0 && (G.comboT -= wdt) <= 0) G.combo = 0;
+  for (const p of G.poops) p.age += wdt;
 
   if (G.plopT > 0) {
     G.plopT -= dt;
@@ -382,10 +390,21 @@ function updatePlay(dt) {
   if (c.idleT > 10) achieve('drzemka');
   for (const f of c.fx) {
     if (f === 'dash') { burst(c.cx - c.facing * c.w * 0.5, c.y + c.h / 2, '#fff3b0', 8, 90); shake(1.5); }
-    else burst(c.cx, c.y + c.h / 2, '#a86bff', 18, 110);
+    else if (f === 'stop') stopTime();
+    else if (f === 'go') resumeTime();
+    else if (f === 'tick') Sfx.tick(G.tickN = (G.tickN | 0) + 1);
+    else if (f === 'ready') { Sfx.timeReady(); burst(c.cx, c.y + c.h / 2, '#d9a6ff', 12, 80); }
   }
   c.fx.length = 0;
-  if (c.shadowT > 0 && Math.random() < dt * 40) G.particles.push({ x: c.cx + (Math.random() - 0.5) * c.w, y: c.y + Math.random() * c.h, vx: -c.vx * 0.15, vy: -15, life: 0.6, max: 1, color: '#7d3fe0', size: 2.5 });
+  if (c.timeT > 0) {                               // świetliste powidoki i iskry za Fuzią
+    const moving = Math.abs(c.vx) + Math.abs(c.vy) > 40;
+    if (moving && (c.ghostT = (c.ghostT || 0) - dt) <= 0) {
+      const v = c.visual(false, G.t);
+      c.trail.push({ x: c.cx, y: c.bottom, f: v.flip, life: 0.5, pose: v.pose, m: { ...v, ghost: '#b45cff' } });
+      c.ghostT = 0.05;
+    }
+    if (moving && Math.random() < dt * 45) G.particles.push({ x: c.cx + (Math.random() - 0.5) * c.w, y: c.y + Math.random() * c.h, vx: -c.vx * 0.15, vy: -25, life: 0.7, max: 1, color: Math.random() < 0.3 ? '#ffe9b0' : '#cf8bff', size: 2.5 });
+  }
   if (c.dashT > 0) c.trail.push({ x: c.cx, y: c.bottom, f: c.facing, life: 0.22 });
   for (const q of c.trail) q.life -= dt;
   while (c.trail.length && c.trail[0].life <= 0) c.trail.shift();
@@ -455,6 +474,7 @@ function updatePlay(dt) {
 
   // meta Wielkiej Ucieczki
   if (G.goldLitter && overlap(c, G.goldLitter)) {
+    if (timeStopped()) resumeTime();
     G.litterT = 2.2;
     c.placeAt(G.goldLitter.x + G.goldLitter.w / 2, G.goldLitter.y + G.goldLitter.h);
     Sfx.litter(); Sfx.gold();
@@ -492,7 +512,7 @@ function updatePlay(dt) {
   }
 
   // przeszkody
-  if (c.invuln <= 0 && c.shadowT <= 0) {
+  if (c.invuln <= 0) {
     for (const hz of level.hazards) {
       if (overlap(c.hurt, hz)) { fail(hz.kind === 'thorns' ? 'Au, ciernie!' : 'Plusk!'); return; }
     }
@@ -500,9 +520,9 @@ function updatePlay(dt) {
 
   // stworki
   for (const e of G.enemies) {
-    if (c.shadowT > 0) break;                    // cień przenika przez stworki
     if (e.asleep || !overlap(c, e)) continue;
     if (c.vy > 0 && c.prevBottom <= e.y + 8) stomp(e);
+    else if (c.timeT > 0) lull(e);                            // w zatrzymanym czasie wystarczy dotknąć
     else if (c.dashT > 0 && e instanceof Mushroom) lull(e);   // zryw Szprotka usypia grzybki (duszków nie)
     else if (c.invuln <= 0 && overlap(c.hurt, e)) { fail('Ups!'); return; }
   }
@@ -510,20 +530,20 @@ function updatePlay(dt) {
   // przepaść
   if (c.y > level.pxH + 40) { fail('Ojej!'); return; }
 
-  // Wielka Ucieczka: ekran sam jedzie w prawo, z lewej goni zielona chmura
+  // Wielka Ucieczka: ekran sam jedzie w prawo, z lewej goni zielona chmura (w zatrzymanym czasie stoi)
   if (LEVELS[G.levelIndex].escape) {
-    if (G.scrollWait > 0) G.scrollWait -= dt;
-    else G.scroll += escapeSpeed() * dt;
+    if (G.scrollWait > 0) G.scrollWait -= wdt;
+    else G.scroll += escapeSpeed() * wdt;
     G.scroll = Math.min(level.pxW - VIEW_W, Math.max(G.scroll, c.cx - VIEW_W * 0.62));
-    G.rumbleT -= dt;
+    G.rumbleT -= wdt;
     if (G.rumbleT <= 0) { Sfx.rumble(); G.rumbleT = 2.6; }
     if (c.cx < G.scroll + 14) { fail('Dogoniła cię!'); return; }
   }
 
   // sraczka
   if (G.diarrhea > 0) {
-    G.diarrhea -= dt;
-    G.rumbleT -= dt;
+    G.diarrhea -= wdt;
+    G.rumbleT -= wdt;
     if (G.rumbleT <= 0) { Sfx.rumble(); G.rumbleT = 1.4; }
     if (G.diarrhea <= 0) startPlop();
   }
@@ -554,7 +574,9 @@ function updateCamera(dt, snap) {
 }
 
 function updateEffects(dt) {
+  updateWave(dt);
   for (const p of G.particles) {
+    if (p.hold) continue;
     p.x += p.vx * dt; p.y += p.vy * dt;
     p.vy += 200 * dt;
     p.life -= dt;
@@ -570,6 +592,7 @@ function updateEffects(dt) {
 
 function update(dt) {
   G.t += dt;
+  if (!timeStopped()) G.wt += dt;
   G.stateT += dt;
   G.iris = Math.min(1, G.iris + dt / 0.45);
   if (G.toasts.length && (G.toasts[0].t += dt) > 3.4) G.toasts.shift();
@@ -754,34 +777,44 @@ function renderWorld() {
   const camX = Math.round((G.cam.x + Math.sin(G.t * 71) * sh) * rs) / rs;
   const camY = Math.round((G.cam.y + Math.cos(G.t * 57) * sh * 0.7) * rs) / rs;
   const escape = LEVELS[G.levelIndex].escape;
-  drawBackground(ctx, G.land, camX, camY, G.t);
+  const wt = G.wt;
+  drawBackground(ctx, G.land, camX, camY, wt);
 
   ctx.save();
   ctx.translate(-camX, -camY);
-  for (const w of G.level.winds) w.draw(ctx, G.t);
+  for (const w of G.level.winds) w.draw(ctx, wt);
   drawTiles(ctx, G.level, camX, camY);
-  for (const pl of G.level.platforms) if (onScreen(pl, camX)) pl.draw(ctx, G.t);
-  for (const sp of G.springs) if (onScreen(sp, camX)) sp.draw(ctx, G.t);
-  for (const hz of G.level.hazards) drawHazard(ctx, hz, G.t);
-  for (const r of G.runes) r.draw(ctx, G.t);
+  for (const pl of G.level.platforms) if (onScreen(pl, camX)) pl.draw(ctx, wt);
+  for (const sp of G.springs) if (onScreen(sp, camX)) sp.draw(ctx, wt);
+  for (const hz of G.level.hazards) drawHazard(ctx, hz, wt);
+  for (const r of G.runes) r.draw(ctx, wt);
   // Kot siedzący w kuwecie (klatka 5 bez kuwety): tył kuwety za kotem, przedni brzeg przed nim.
   const catSprite = Assets.get('cat_' + G.cat.def.id);
   const sitLitter = G.litterT > 0 ? G.litters.find(l => overlap(G.cat, l)) : null;
-  for (const l of G.litters) l.draw(ctx, G.t, G.diarrhea > 0 && l === G.targetLitter, G.cat.S);
-  for (const tr of G.treats) if (!tr.taken) tr.draw(ctx, G.t);
-  for (const g of G.golds) if (!g.taken) g.draw(ctx, G.t);
-  for (const p of G.poops) p.draw(ctx, G.t);
+  for (const l of G.litters) l.draw(ctx, wt, G.diarrhea > 0 && l === G.targetLitter, G.cat.S);
+  for (const tr of G.treats) if (!tr.taken) tr.draw(ctx, wt);
+  for (const g of G.golds) if (!g.taken) g.draw(ctx, wt);
+  for (const p of G.poops) p.draw(ctx, wt);
   for (const e of G.enemies) e.draw(ctx);
+  if (G.wave) {                                    // zatrzymany czas: wszystko poza Fuzią blednie
+    drawTilesFront(ctx, G.level, camX, wt);
+    if (escape) { ctx.save(); ctx.translate(camX, camY); drawChaseCloud(ctx, wt); ctx.restore(); }
+    drawStoppedWorld(ctx, camX, camY);
+    // smaczki i przeszkody nadal działają, więc muszą być czytelne – zostają w kolorze
+    for (const hz of G.level.hazards) drawHazard(ctx, hz, wt);
+    for (const tr of G.treats) if (!tr.taken) tr.draw(ctx, wt);
+    for (const g of G.golds) if (!g.taken) g.draw(ctx, wt);
+  }
 
   const c = G.cat;
-  for (const q of c.trail) {                       // smuga zrywu
-    ctx.globalAlpha = q.life * 2;
-    drawCat(ctx, c.def, q.x, q.y, c.S, q.f, 'jump', c.anim, null);
+  for (const q of c.trail) {                       // smuga zrywu albo powidoki Fuzi
+    ctx.globalAlpha = q.m ? q.life * 1.3 : q.life * 2;
+    drawCat(ctx, c.def, q.x, q.y, c.S, q.f, q.pose || 'jump', c.anim, q.m || null);
   }
   ctx.globalAlpha = 1;
   const blink = c.invuln > 0 && Math.floor(G.t * 12) % 2 === 0;
   if (G.poofT <= 0 && !blink) {
-    const v = c.visual(G.diarrhea > 0 || escape, G.t);
+    const v = c.visual((G.diarrhea > 0 || escape) && !timeStopped(), G.t);
     let pose = v.pose;
     let m = v;
     if (G.litterT > 0) { pose = 'litter'; m = null; }
@@ -798,14 +831,14 @@ function renderWorld() {
     }
   }
 
-  // pasek nad Fuzią: ile cienia zostało (fiolet) albo ile się odnowiło (szary)
-  if ((c.shadowT > 0 || c.shadowCd > 0) && G.state === 'play' && G.poofT <= 0) {
-    const on = c.shadowT > 0, k = on ? c.shadowT / SHADOW_TIME : 1 - c.shadowCd / SHADOW_COOLDOWN;
+  // pasek nad Fuzią: ile mocy już się odnowiło (pozostały czas pokazuje zegar za nią)
+  if (c.timeCd > 0 && G.state === 'play' && G.poofT <= 0) {
+    const k = 1 - c.timeCd / TIME_COOLDOWN;
     ctx.fillStyle = 'rgba(15,10,30,0.7)'; ctx.fillRect(c.cx - 14, c.bottom - c.S * 1.15 - 9, 28, 4);
-    ctx.fillStyle = on ? '#b65cff' : '#a9a3c4'; ctx.fillRect(c.cx - 13, c.bottom - c.S * 1.15 - 8, 26 * k, 2);
+    ctx.fillStyle = '#b98be0'; ctx.fillRect(c.cx - 13, c.bottom - c.S * 1.15 - 8, 26 * k, 2);
   }
 
-  drawTilesFront(ctx, G.level, camX, G.t);
+  if (!G.wave) drawTilesFront(ctx, G.level, camX, wt);
   drawPieces(ctx);
   for (const p of G.particles) {
     ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2));
@@ -820,7 +853,7 @@ function renderWorld() {
   ctx.globalAlpha = 1;
   ctx.restore();
 
-  if (escape) drawChaseCloud(ctx, G.t);
+  if (escape && !G.wave) drawChaseCloud(ctx, wt);
   drawHUD(ctx, G);
   if (G.state === 'play') drawHint(ctx, G);
 }
@@ -860,13 +893,14 @@ function frame(now) {
   last = now;
   Input.pollPad();
   while (acc >= STEP) {
-    update(STEP);
+    if (!G.still) update(STEP);
     Input.endFrame();
     acc -= STEP;
   }
   render();
   const inWorld = G.state === 'play' || G.state === 'grow';
   document.body.classList.toggle('winieta', inWorld);
+  document.body.classList.toggle('czas', inWorld && timeStopped());
   document.body.classList.toggle('sraczka', inWorld && (G.diarrhea > 0 || !!LEVELS[G.levelIndex].escape));
   requestAnimationFrame(frame);
 }
@@ -897,6 +931,12 @@ function frame(now) {
       while (r < L.h - 1 && !isSolid(L, c, r + 1)) r++;
       G.cat.placeAt(c * TILE + TILE / 2, (r + 1) * TILE);
       updateCamera(1, true);
+    }
+    if (location.hash.includes('czas')) {      // #…&czas=0.3 – stopklatka zatrzymanego czasu, 0.3 = wiek fali w s (do podglądu)
+      G.still = true; G.t = G.wt = 1; G.iris = 1;
+      const c = G.cat;
+      c.timeT = TIME_STOP * 0.7; stopTime(); G.wave.a = +(location.hash.match(/czas=([\d.]+)/) || [0, 2])[1];
+      for (let i = 1; i < 9; i++) c.trail.push({ x: c.cx - (9 - i) * 13, y: c.bottom - Math.sin(i / 9 * 3) * 26, f: 1, life: 0.05 + i * 0.05, pose: i % 2 ? 'run' : 'jump', m: { ...c.visual(false, 0), ghost: '#b45cff' } });
     }
   } else if (location.hash.includes('kupka')) {
     loadLevel(0);

@@ -26,8 +26,8 @@ const Music = (() => {
   for (const k in TRACKS) TRACKS[k].mel = TRACKS[k].mel.split(' ');
 
   let on = store.get('kotek_muzyka', true) !== false;
-  let id = null, urgent = false, ducked = false;
-  let gain = null, echo = null, ac = null;
+  let id = null, urgent = false, ducked = false, frozen = false;
+  let gain = null, echo = null, muffle = null, ac = null;
   let step = 0, nextT = 0;
 
   function ready() {
@@ -36,7 +36,9 @@ const Music = (() => {
     if (!gain) {
       gain = ac.createGain();
       gain.gain.value = 0;
-      gain.connect(Sfx.output);
+      muffle = ac.createBiquadFilter();              // przytłumienie, gdy Fuzia zatrzymuje czas
+      muffle.type = 'lowpass'; muffle.frequency.value = 20000;
+      gain.connect(muffle); muffle.connect(Sfx.output);
       const d = ac.createDelay(1), fb = ac.createGain(), wet = ac.createGain();
       d.delayTime.value = 0.31; fb.gain.value = 0.33; wet.gain.value = 0.32;
       echo = ac.createGain();
@@ -46,6 +48,7 @@ const Music = (() => {
   }
   function setVolume() {
     if (gain) gain.gain.setTargetAtTime(on ? (ducked ? 0.35 : 1.1) : 0, ac.currentTime, 0.15);
+    if (muffle) muffle.frequency.setTargetAtTime(frozen ? 420 : 20000, ac.currentTime, frozen ? 0.12 : 0.05);
   }
   function hz(tr, deg, oct = 0) {
     const s = SCALES[tr.scale], n = s.length;
@@ -90,7 +93,7 @@ const Music = (() => {
     const tr = TRACKS[id];
     if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;   // start lub powrót z uśpionej karty
     while (nextT < ac.currentTime + 0.25) {
-      const len = 30 / (tr.bpm * (urgent && !tr.polka ? 1.45 : 1));
+      const len = 30 / (tr.bpm * (urgent && !tr.polka ? 1.45 : 1) * (frozen ? 0.5 : 1));
       schedule(tr, step++, nextT, len);
       nextT += len;
     }
@@ -103,6 +106,7 @@ const Music = (() => {
     get current() { return id; },
     play(name) { if (id !== name) { id = name; step = 0; urgent = false; } if (ready()) setVolume(); },
     setUrgent(v) { urgent = !!v; },
+    setFrozen(v) { if (frozen !== !!v) { frozen = !!v; if (ready()) setVolume(); } },
     duck(v) { if (ducked !== v) { ducked = v; if (ready()) setVolume(); } },
     refresh() { if (ready()) setVolume(); },
     toggle() { on = !on; store.set('kotek_muzyka', on); if (ready()) setVolume(); return on; },

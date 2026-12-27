@@ -446,7 +446,7 @@ function drawHelp(ctx, t) {
     ['Sterowanie', '#ffe36b'],
     ['← → lub A D – bieg   ·   Spacja / ↑ / W – skok (dłużej = wyżej)', '#fff'],
     ['P lub Esc – pauza   ·   M – dźwięk   ·   F – pełny ekran   ·   działa też pad i dotyk', '#fff'],
-    ['Shift – Szprotek: zryw, usypia grzybki   ·   Fuzia: cień   ·   Kłaczek: przytrzymaj skok', '#d9c2ff'],
+    ['Shift – Szprotek: zryw, usypia grzybki   ·   Fuzia: stop, czas!   ·   Kłaczek: przytrzymaj skok', '#d9c2ff'],
     ['Zasady', '#ffe36b'],
     ['Zbierz wymaganą liczbę smaczków – kotek urośnie i przejdzie do następnej krainy.', '#fff'],
     [`Zielony, śmierdzący smaczek = sraczka! Masz ${DIARRHEA_TIME} s, żeby dobiec do kuwety.`, '#c9f59a'],
@@ -561,12 +561,13 @@ function drawHUD(ctx, g) {
 
   if (g.diarrhea > 0) {
     const shake = Math.sin(g.t * 40) * 1.5;
-    panel(ctx, VIEW_W / 2 - 150, 62, 300, 48, 'rgba(60,90,20,0.75)');
-    text(ctx, 'Sraczka! Biegnij do kuwety!', VIEW_W / 2 + shake, 78, 17, '#e9ffb0');
+    const stopped = timeStopped();
+    panel(ctx, VIEW_W / 2 - 150, 62, 300, 48, stopped ? 'rgba(70,30,120,0.8)' : 'rgba(60,90,20,0.75)');
+    text(ctx, stopped ? 'Czas stoi! Do kuwety!' : 'Sraczka! Biegnij do kuwety!', VIEW_W / 2 + (stopped ? 0 : shake), 78, 17, stopped ? '#ecd0ff' : '#e9ffb0');
     const frac = Math.max(0, g.diarrhea / DIARRHEA_TIME);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(VIEW_W / 2 - 130, 94, 260, 8);
-    ctx.fillStyle = frac > 0.3 ? '#c9f59a' : '#ff9a7a';
+    ctx.fillStyle = stopped ? '#c98bff' : frac > 0.3 ? '#c9f59a' : '#ff9a7a';
     ctx.fillRect(VIEW_W / 2 - 130, 94, 260 * frac, 8);
     text(ctx, Math.ceil(g.diarrhea) + ' s', VIEW_W / 2 + 145, 98, 11, '#fff', 'left');
 

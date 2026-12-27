@@ -77,3 +77,8 @@ body.winieta.sraczka #winieta {
   animation: burczy 0.9s ease-in-out infinite alternate;
 }
 @keyframes burczy { from { opacity: 0.6; } to { opacity: 1; } }
+/* Fuzia zatrzymała czas */
+body.winieta.czas #winieta {
+  background: radial-gradient(ellipse at center, rgba(90, 30, 170, 0) 50%, rgba(70, 15, 150, 0.6) 100%);
+  animation: none;
+}
