@@ -1,0 +1,11 @@
+Załączam tło z mojej gry platformowej 2D jako wzór stylu: malarska kreska, miękkie światło, głębia. Namaluj w tym stylu nowy obraz 16:9 do ekranu startowego. Prosta, spokojna kompozycja, tylko dwa główne elementy: drzewo i księżyc.
+
+- Po lewej stronie jedno wielkie, stare, magiczne drzewo. Zamiast owoców wiszą na nim świecące szklane kule, a w każdej pływa mała pomarańczowa rybka. Kule rzucają ciepłe światło na liście i pień. Dokładnie jedna kula jest chorobliwie zielona, z zieloną rybką w środku.
+- W prawym górnym rogu ogromny, jasny księżyc w pełni z delikatnymi kocimi uszami.
+- Gładkie, granatowo-fioletowe nocne niebo z drobnymi gwiazdami, w oddali tylko ledwo widoczne, miękkie zarysy wzgórz.
+- Środek obrazu, około połowy szerokości, pusty, spokojny i ciemniejszy: tam będą tytuł i przyciski. Korona drzewa i kule nie wchodzą na środek.
+- Na samym dole równy, poziomy pas trawy przez całą szerokość, dolne 16% wysokości, pusty, bez dziur i pagórków, pod trawą warstwa kamieni.
+- Nastrój tajemniczy, ale ciepły i pozytywny.
+- Nic więcej: bez innych drzew, budynków, kwiatów, świetlików, kotów, postaci, napisów, przycisków i znaków wodnych.
+
+Zrób obraz w największej dostępnej rozdzielczości.

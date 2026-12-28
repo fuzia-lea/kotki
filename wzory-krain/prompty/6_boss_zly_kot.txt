@@ -1,0 +1,13 @@
+﻿Załączam kota z mojej gry platformowej 2D jako wzór stylu rysowania. Narysuj w tym samym stylu nową postać: złego kota, ostatecznego przeciwnika.
+
+Wygląd: potężny, ciemny, prawie czarny kocur z potarganym futrem, blizną na pysku, naderwanym uchem i intensywnie świecącymi czerwonymi oczami. Z futra unosi się lekki chorobliwie zielony opar. Groźny, ale bajkowy: bez krwi i ran.
+
+Jeden szeroki obraz z sześcioma pozami w jednym rzędzie, od lewej do prawej:
+1. stoi i warczy
+2. przyczaja się przed atakiem
+3. szarżuje w pełnym biegu
+4. skacze z wysuniętymi pazurami
+5. rzuca łapą, z pustą łapą w górze
+6. oberwał: spłaszczony, z zaskoczoną miną
+
+Zasady: każda poza dokładnie z boku i zwrócona w prawo, ta sama wielkość i te same proporcje kota, łapy na jednej linii (oprócz skoku), duże puste odstępy, żadna poza nie dotyka sąsiedniej ani krawędzi. Tło w jednym jednolitym kolorze magenta (#FF00FF), bez cienia na podłożu, bez szachownicy, napisów i ramek.

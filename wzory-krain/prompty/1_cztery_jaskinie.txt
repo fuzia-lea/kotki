@@ -1,0 +1,18 @@
+﻿Załączam tło z mojej gry platformowej 2D. Potraktuj je jako wzór stylu: ta sama malarska kreska, miękkie światło, głębia i poziom szczegółów. Nie kopiuj jego układu.
+
+Wygeneruj jeden obraz w formacie 16:9, podzielony dokładnie na cztery równe części (2 na 2). Każda część to osobne, kompletne tło 16:9 z innym miejscem tej samej baśniowej krainy jaskiń. Części mają stykać się bezpośrednio, bez ramek, odstępów, linii i napisów.
+
+Lewa górna: LODOWA KOMORA. Błękit, biel i odrobina lawendy. Sople, szron, zamarznięty wodospad, lodowe jeziorko odbijające światło.
+Prawa górna: ŚWIECĄCE OGRODY. Fiolet, róż i akcenty turkusu. Świecące rośliny i kwiaty, mały wodospad, lśniący strumień, unoszący się świetlisty pył.
+Lewa dolna: BURSZTYNOWA KOPALNIA. Złoto, miód i ciepły pomarańcz. Bursztynowe kryształy, kilka starych drewnianych belek i lampionów w tle, złocista woda, smugi ciepłego światła.
+Prawa dolna: GŁĘBINY. Ciemny granat i czerwony blask dochodzący z głębi. Ogromne ciemne kryształy, podziemna rzeka z czerwonymi odbiciami. Nastrój przygody, nie horroru.
+
+Zasady dla każdej z czterech części:
+- widok dokładnie z boku, jak w grze platformowej;
+- na samym dole równy, poziomy pas podłoża przez całą szerokość, bez dziur, schodów i pagórków; zajmuje dolne 16% wysokości; na wierzchu cienka warstwa pasująca do miejsca (szron, świecący mech, złoty żwir, ciemny mech), pod nią warstwa kamieni;
+- górna krawędź podłoża wyraźna i niczym niezasłonięta;
+- tło nad podłożem spokojniejsze i trochę mniej kontrastowe, żeby postacie były dobrze widoczne;
+- najciekawszy element blisko środka, a przy lewej i prawej krawędzi tylko zwykłe skały, żeby obraz dało się powtarzać w poziomie;
+- bez postaci, zwierząt, przedmiotów do zbierania, platform w powietrzu, napisów i znaków wodnych.
+
+Zrób obraz w największej dostępnej rozdzielczości.

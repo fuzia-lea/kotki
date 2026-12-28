@@ -1,0 +1,13 @@
+﻿Załączam kota z mojej gry platformowej 2D jako wzór stylu rysowania. Narysuj w tym samym stylu świecące duchy kotów: łagodnych, dobrych przodków z gwiezdnej krainy.
+
+Jeden szeroki obraz z sześcioma różnymi kotami w jednym rzędzie, od lewej do prawej:
+1. idzie spokojnie
+2. biegnie w pełnym galopie
+3. szybuje w długim skoku
+4. siedzi i patrzy w górę
+5. mały kociak podskakuje
+6. stary, puszysty kot stoi dumnie
+
+Wygląd: półprzezroczyste, z błękitno-srebrnego światła, w futrze drobne gwiazdki, delikatna poświata, ogony rozpływają się w gwiezdny pył. Każdy ma inną sylwetkę i inny wzór futra. Spokojne i ciepłe, nie straszne.
+
+Zasady: wszystkie dokładnie z boku i zwrócone w prawo, podobna wielkość, duże puste odstępy, żaden kot nie dotyka sąsiedniego ani krawędzi. Tło w całości jednolicie czarne (#000000), bez podłoża, szachownicy, napisów i ramek.

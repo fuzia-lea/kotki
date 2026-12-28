@@ -1,0 +1,1 @@
+﻿Rozetnij ten obraz dokładnie na cztery równe części, bez zmieniania, wygładzania i powiększania. Zapisz je jako osobne pliki PNG do pobrania: jaskinia_lodowa.png (lewa górna), jaskinia_ogrody.png (prawa górna), jaskinia_bursztynowa.png (lewa dolna), jaskinia_glebiny.png (prawa dolna).
