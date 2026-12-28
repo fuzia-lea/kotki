@@ -253,7 +253,7 @@ function drawPieces(ctx) {
   }
 }
 
-const DUST_COLORS = ['#cdb48c', '#b7a6e6', '#d4c3bb', '#ffffff', '#d8c8a8', '#a9d8c0', '#e8c878', '#d9b0e6', '#9adcec'];
+const DUST_COLORS = ['#cdb48c', '#b7a6e6', '#d4c3bb', '#ffffff', '#d8c8a8', '#a9d8c0', '#e8c878', '#d9b0e6', '#9adcec', '#e8f8ff', '#cfa0f0', '#ffcf7a', '#d86a90'];
 
 function burst(x, y, color, n = 12, speed = 120) {
   for (let i = 0; i < n; i++) {
@@ -377,7 +377,7 @@ function updatePlay(dt) {
   for (const pl of level.platforms) pl.update(wdt);
   for (const st of level.stalactites) if (st.fall(wdt, level, c)) {
     Sfx.shatter(); shake(3);
-    burst(st.x + st.w / 2, st.y + st.h - 6, '#ffd98a', 14, 130);
+    burst(st.x + st.w / 2, st.y + st.h - 6, '#aef4ff', 14, 130);
   }
   for (const sp of G.springs) sp.update(dt);
   if (!stopped) for (const e of G.enemies) e.update(dt, level);

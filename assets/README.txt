@@ -126,6 +126,12 @@ Zaczarowany Las – 5 poziomów (zestawy 1, 6, 7, 8, 9; las-tło.jpg to poprzedn
   python narzedzia/tlo_krainy.py "assets/oryginaly/las_fioletowy.png" --kraina 8 --trawa 390 --kamienie 420 --koniec 462 --przejscie 45 --obetnij 3 --fredzle-kolor
   python narzedzia/tlo_krainy.py "assets/oryginaly/las_blekitny.png" --kraina 9 --trawa 373 --kamienie 403 --koniec 462 --przejscie 45 --obetnij 3 --fredzle-kolor
   (--fredzle-kolor = trawa w dowolnym kolorze, --obetnij usuwa jasną linię na skraju)
+Kryształowe Jaskinie, poziomy 2–5 (zestawy 10–13):
+  python narzedzia/tlo_krainy.py "assets/oryginaly/jaskinia_lodowa.png" --kraina 10 --trawa 400 --kamienie 434 --koniec 466 --przejscie 45 --obetnij 3 --fredzle-kolor
+  python narzedzia/tlo_krainy.py "assets/oryginaly/jaskinia_ogrody.png" --kraina 11 --trawa 400 --kamienie 434 --koniec 466 --przejscie 45 --obetnij 3 --fredzle-kolor
+  python narzedzia/tlo_krainy.py "assets/oryginaly/jaskinia_bursztynowa.png" --kraina 12 --trawa 400 --kamienie 434 --koniec 466 --przejscie 45 --obetnij 3 --fredzle-kolor
+  python narzedzia/tlo_krainy.py "assets/oryginaly/jaskinia_glebiny.png" --kraina 13 --trawa 400 --kamienie 434 --koniec 466 --przejscie 45 --obetnij 3 --fredzle-kolor
+Menu i zakończenie: bg_menu.png = kopia assets/oryginaly/menu_drzewo.png (1672x941, bez kafelków).
 Jaskinia (duży obrazek, duże kamienie, brzegi nie pasują – stąd --kafelek i --lustro):
   python narzedzia/tlo_krainy.py "assets/oryginaly/Magiczna jaskinia kryształów z lśniącą rzeką.png" --kraina 2 --trawa 786 --kafelek 64 --kamienie 850 --koniec 941 --lustro --stonuj 0.65 0.8
   (--stonuj NASYCENIE JASNOSC przygasza samo tło; 1 1 = oryginalne kolory)

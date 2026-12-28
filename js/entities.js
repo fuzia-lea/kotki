@@ -754,6 +754,7 @@ const RUNE_COLORS = [
   '255,95,208',   // 4. Zamek w Chmurach – różowo-magentowy
   '110,190,255',  // 5. Kraina Zachodzącego Słońca – błękitny jak świecące roślinki
   '255,207,58', '255,207,58', '255,207,58', '255,207,58',   // zestawy grafik 6–9: poziomy 2–5 Zaczarowanego Lasu
+  '53,240,216', '53,240,216', '53,240,216', '53,240,216',   // zestawy 10–13: poziomy 2–5 Kryształowych Jaskiń
 ];
 function runeColorHex(land) {
   return '#' + RUNE_COLORS[land].split(',').map(v => (+v).toString(16).padStart(2, '0')).join('');

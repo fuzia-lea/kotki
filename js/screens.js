@@ -26,6 +26,15 @@ const THEMES = [
     ground: '#3a3450', groundDark: '#28233a', top: '#a565b8', topLight: '#dd9ae6' },
   { kind: 'forest', sky: ['#0a2348', '#2470b0'], far: '#123a68', near: '#0a2344', particle: '#9fe8ff', ciemno: 0.6,
     ground: '#1c3a5e', groundDark: '#122844', top: '#1f95ae', topLight: '#4fd4e8' },
+  // sekcja Kryształowe Jaskinie, poziomy 2–5: Lodowa Komora, Świecące Ogrody, Bursztynowa Kopalnia, Głębiny
+  { kind: 'cave', sky: ['#0d2f78', '#5cc4f5'], far: '#14408c', near: '#0c2a60', particle: '#e6faff', ciemno: 0.4,
+    ground: '#1f3a78', groundDark: '#142858', top: '#9fd4f5', topLight: '#e8f8ff' },
+  { kind: 'cave', sky: ['#2a1560', '#a06ae8'], far: '#3a2080', near: '#241250', particle: '#ffb0f5', ciemno: 0.55,
+    ground: '#2c2458', groundDark: '#1e183f', top: '#8a48c8', topLight: '#c98af0' },
+  { kind: 'cave', sky: ['#4a2a18', '#e09a3c'], far: '#6a4020', near: '#3f2614', particle: '#ffe08a',
+    ground: '#55403a', groundDark: '#3a2a28', top: '#d88a1e', topLight: '#ffc04a' },
+  { kind: 'cave', sky: ['#101c4a', '#c03a40'], far: '#241c50', near: '#140f30', particle: '#ff9a7a', ciemno: 0.65,
+    ground: '#1c2048', groundDark: '#121532', top: '#8a2a58', topLight: '#d84a70' },
 ];
 
 function hash(i) {
@@ -278,7 +287,7 @@ function drawIce(ctx, level, camX, t) {
     if (!level.ice[r * level.w + c]) continue;
     const x = c * TILE, y = r * TILE, ice = q => q >= 0 && q < level.w && level.ice[r * level.w + q];
     const g = ctx.createLinearGradient(0, y - 2, 0, y + 20);
-    g.addColorStop(0, 'rgba(240,253,255,0.96)'); g.addColorStop(0.3, 'rgba(160,226,255,0.88)'); g.addColorStop(1, 'rgba(90,170,235,0.25)');
+    g.addColorStop(0, 'rgba(245,255,255,1)'); g.addColorStop(0.16, 'rgba(120,245,255,0.98)'); g.addColorStop(0.6, 'rgba(40,190,235,0.9)'); g.addColorStop(1, 'rgba(30,120,210,0.35)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.moveTo(x, y - 1.5); ctx.lineTo(x + TILE + 0.5, y - 1.5); ctx.lineTo(x + TILE + 0.5, y + 13);
     for (let i = 4; i >= 0; i--) ctx.lineTo(x + i * 8 - 4, y + (i % 2 ? 12 : 17 + hash(c * 5 + i) * 9));      // nierówne zacieki
@@ -415,8 +424,11 @@ function panel(ctx, x, y, w, h, color = 'rgba(15,10,30,0.55)') {
 // Opcje ułożone pionowo; zaznaczoną zmienia się ↑ ↓, zatwierdza Enter / Spacja,
 // można też kliknąć / dotknąć opcję.
 
+// Menu główne stoi między drzewem a księżycem, pozostałe listy pośrodku.
+const MENU_CX = 378;
+const menuCenter = top => (top === MAIN_MENU_TOP ? MENU_CX : VIEW_W / 2);
 function menuBoxes(n, top, w = 240, h = 28, gap = 6) {
-  const x = (VIEW_W - w) / 2;
+  const x = menuCenter(top) - w / 2;
   return Array.from({ length: n }, (_, i) => ({ x, y: top + i * (h + gap), w, h }));
 }
 
@@ -437,7 +449,7 @@ function drawMenuList(ctx, labels, sel, top, t) {
       text(ctx, '►', b.x + 16 + nudge, b.y + b.h / 2, 13, '#ffe36b', 'center', null);
       text(ctx, '◄', b.x + b.w - 16 - nudge, b.y + b.h / 2, 13, '#ffe36b', 'center', null);
     }
-    text(ctx, label, VIEW_W / 2, b.y + b.h / 2, active ? 18 : 16, active ? '#ffe36b' : '#f3f0ff');
+    text(ctx, label, b.x + b.w / 2, b.y + b.h / 2, active ? 18 : 16, active ? '#ffe36b' : '#f3f0ff');
   });
 }
 
@@ -450,14 +462,30 @@ function mainMenuLabels() {
   return ['Graj', 'Odznaki', 'Jak grać', 'Opcje'];
 }
 
+// Nocna polana z drzewem smaczków i kocim księżycem (menu i zakończenie). Kule i księżyc delikatnie pulsują.
+const MENU_ORBS = [[71, 54, 20], [181, 91, 18], [263, 100, 18], [108, 136, 18]];
+function drawMenuScene(ctx, t) {
+  const img = Assets.get('bg_menu');
+  if (!img) { drawBackground(ctx, 0, t * 20, 0, t); drawGroundStrip(ctx, 0, 298); return; }
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(img, 0, 0, VIEW_W, VIEW_H);
+  glow(ctx, 555, 78, 96, '255,225,150', 0.16 + Math.sin(t * 0.9) * 0.07);
+  MENU_ORBS.forEach(([x, y, r], i) => glow(ctx, x, y, r * 2.1, '255,190,80', 0.24 + Math.sin(t * 1.7 + i * 1.9) * 0.16));
+  glow(ctx, 209, 124, 34, '120,255,90', 0.28 + Math.sin(t * 5) * 0.1 + Math.sin(t * 2.3) * 0.1);   // zepsuta mruga niespokojnie
+  for (let i = 0; i < 16; i++) {                                                                  // mrugające gwiazdy
+    const a = Math.max(0, Math.sin(t * (0.8 + hash(i) * 1.4) + i * 2.1));
+    ctx.fillStyle = `rgba(230,238,255,${a * 0.8})`;
+    ctx.fillRect(300 + hash(i + 5) * 180, 12 + hash(i + 11) * 190, 1.5, 1.5);
+  }
+}
+
 function drawMenu(ctx, t, best, sel) {
-  drawBackground(ctx, 0, t * 20, 0, t);
-  drawGroundStrip(ctx, 0, 298);
+  drawMenuScene(ctx, t);
 
   const wob = Math.sin(t * 2) * 2;
-  text(ctx, 'Kotek zje smaczki,', VIEW_W / 2, 52 + wob, 34, '#ffe9a8');
-  text(ctx, 'czy dostanie sraczki', VIEW_W / 2, 94 - wob, 34, '#c9f59a');
-  if (best) text(ctx, `Rekord ${best}   ·   gwiazdki ${Save.totalStars()}/${Save.maxStars()}   ·   złote rybki ${Save.totalGold()}/${Save.maxGold()}`, VIEW_W / 2, 128, 12, '#ffe36b');
+  text(ctx, 'Kotek zje smaczki,', MENU_CX, 36 + wob, 27, '#ffe9a8');
+  text(ctx, 'czy dostanie sraczki', MENU_CX, 70 - wob, 26, '#c9f59a');
+  if (best) text(ctx, `Rekord ${best}   ·   gwiazdki ${Save.totalStars()}/${Save.maxStars()}   ·   złote rybki ${Save.totalGold()}/${Save.maxGold()}`, VIEW_W / 2, 325, 12, '#ffe36b');
 
   drawMenuList(ctx, mainMenuLabels(), sel, MAIN_MENU_TOP, t);
 

@@ -220,7 +220,7 @@ const LEVELS = [
   {
     id: "jaskinie2",
     sekcja: 1,
-    land: 1,
+    land: 9,
     name: "Lodowa Komora",
     subtitle: "Kto tu zostawił mokrą podłogę? I to taką zimną?",
     required: 13,
@@ -253,7 +253,7 @@ const LEVELS = [
   {
     id: "jaskinie3",
     sekcja: 1,
-    land: 1,
+    land: 10,
     name: "Świecące Ogrody",
     subtitle: "Kryształy mrugają do kotka. Czasem trochę za długo.",
     required: 14,
@@ -286,7 +286,7 @@ const LEVELS = [
   {
     id: "jaskinie4",
     sekcja: 1,
-    land: 1,
+    land: 11,
     name: "Bursztynowa Kopalnia",
     subtitle: "Prosimy nie miauczeć za głośno. Strop tego nie lubi.",
     required: 15,
@@ -319,7 +319,7 @@ const LEVELS = [
   {
     id: "jaskinie5",
     sekcja: 1,
-    land: 1,
+    land: 12,
     name: "Ucieczka z Głębin",
     subtitle: "Jedno burczenie w brzuszku i runęła cała jaskinia. Biegiem!",
     required: 0,

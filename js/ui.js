@@ -359,8 +359,8 @@ function drawOptions(ctx, t, sel, back) {
 // ---------------------------------------------------------------- ZAKOŃCZENIE
 
 function drawEnd(ctx, g) {
-  const t = g.t, st = g.stateT, last = 4, def = CATS[g.catIndex];
-  drawBackground(ctx, last, t * 12, 0, t);
+  const t = g.t, st = g.stateT, def = CATS[g.catIndex];
+  drawMenuScene(ctx, t);
   // fajerwerki
   for (let i = 0; i < 5; i++) {
     const cyc = t * 0.45 + i * 0.37, n = Math.floor(cyc), p = cyc - n;
@@ -373,7 +373,6 @@ function drawEnd(ctx, g) {
     }
   }
   ctx.globalAlpha = 1;
-  drawGroundStrip(ctx, last, 302);
   // bohater w Złotej Kuwecie, przyjaciele skaczą z radości
   const lit = new GoldLitter({ x: VIEW_W / 2 - 16, y: 270 });
   const S = 88;
@@ -385,10 +384,10 @@ function drawEnd(ctx, g) {
     drawCat(ctx, c, i ? 510 : 130, 303 - hop, 74, i ? -1 : 1, hop > 5 ? 'jump' : 'stand', t, null);
   });
   const k = Math.min(1, st * 2.5);
-  text(ctx, 'Wielka Ulga!', VIEW_W / 2, 42, 24 + 16 * k, '#ffe36b');
-  text(ctx, `${def.name} ma pełny brzuszek i święty spokój.`, VIEW_W / 2, 78, 15);
-  text(ctx, `Punkty ${Save.totalScore()}   ·   gwiazdki ${Save.totalStars()}/${Save.maxStars()}   ·   złote rybki ${Save.totalGold()}/${Save.maxGold()}`, VIEW_W / 2, 104, 14, '#ffe9a8');
-  if (g.newRecord) text(ctx, 'Nowy rekord!', VIEW_W / 2, 128, 15, '#ff9fc4');
-  text(ctx, Save.allGold() ? 'Komplet złotych rybek! Koty noszą teraz królewskie korony.' : 'Podobno kto znajdzie wszystkie złote rybki, zostanie królem kuwety…', VIEW_W / 2, g.newRecord ? 150 : 130, 12, '#d9c2ff');
+  text(ctx, 'Wielka Ulga!', MENU_CX, 54, 24 + 16 * k, '#ffe36b');
+  text(ctx, `${def.name} ma pełny brzuszek i święty spokój.`, MENU_CX, 142, 15);
+  text(ctx, `Punkty ${Save.totalScore()}   ·   gwiazdki ${Save.totalStars()}/${Save.maxStars()}   ·   złote rybki ${Save.totalGold()}/${Save.maxGold()}`, MENU_CX, 164, 14, '#ffe9a8');
+  if (g.newRecord) text(ctx, 'Nowy rekord!', MENU_CX, 92, 15, '#ff9fc4');
+  text(ctx, Save.allGold() ? 'Komplet złotych rybek! Koty noszą teraz królewskie korony.' : 'Podobno kto znajdzie wszystkie złote rybki, zostanie królem kuwety…', VIEW_W / 2, 325, 12, '#d9c2ff');
   hintLine(ctx, t, 'Enter / Spacja – menu', 344);
 }

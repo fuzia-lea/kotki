@@ -108,6 +108,7 @@ const STONE = [
   ['#7d5f3e', '#4b3724', '#8fce5a'], ['#6257b8', '#352c74', '#8ff3ff'], ['#9a8c86', '#5e524e', '#a9c65a'],
   ['#ffffff', '#c3b8ec', '#ffd9f4'], ['#2d2a6e', '#15123c', '#6fd8ff'],
   ['#4c5a46', '#26352f', '#6fe0a0'], ['#8a6236', '#4a321c', '#ffd34a'], ['#6a4a7c', '#35264a', '#dd9ae6'], ['#2f5578', '#14304c', '#4fd4e8'],
+  ['#4f86c8', '#1f3f80', '#e8f8ff'], ['#6a48a8', '#34246a', '#ff9af0'], ['#8a5a3a', '#4a2e24', '#ffc04a'], ['#4a3a7a', '#221c4c', '#ff6a7a'],
 ];
 function drawSlab(ctx, x, y, w, h, land, seed) {
   const [a, b, edge] = STONE[land];
@@ -352,16 +353,16 @@ class Stalactite {
     if (this.state === 'przepadl') return;
     const { x, y, w, h } = this, sx = this.state === 'drzy' ? Math.sin(t * 80) * 1.6 : 0;
     ctx.save(); ctx.translate(x + w / 2 + sx, y);
-    glow(ctx, 0, h * 0.5, 30, this.state === 'drzy' ? '255,210,110' : '255,185,90', this.state === 'drzy' ? 0.6 : 0.28);
+    glow(ctx, 0, h * 0.5, 30, '120,245,255', this.state === 'drzy' ? 0.8 : 0.4);
     const face = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.closePath(); ctx.fill(); };
     const q = w / 2;
-    face([[-q, 0], [-q * 0.2, 0], [0, h], [-q * 0.75, h * 0.42]], '#ffd98a');     // trzy ścianki bursztynowego kryształu
-    face([[-q * 0.2, 0], [q * 0.45, 0], [0, h]], '#f2a63c');
-    face([[q * 0.45, 0], [q, 0], [q * 0.7, h * 0.38], [0, h]], '#a85f1c');
-    ctx.strokeStyle = 'rgba(255,246,215,0.85)'; ctx.lineWidth = 1;
+    face([[-q, 0], [-q * 0.2, 0], [0, h], [-q * 0.75, h * 0.42]], '#e2fdff');     // trzy ścianki turkusowego kryształu (kontrast z bursztynem i czerwienią)
+    face([[-q * 0.2, 0], [q * 0.45, 0], [0, h]], '#4fd6e6');
+    face([[q * 0.45, 0], [q, 0], [q * 0.7, h * 0.38], [0, h]], '#1c6f9c');
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(-q, 0.5); ctx.lineTo(q, 0.5); ctx.moveTo(-q * 0.2, 1); ctx.lineTo(0, h - 3); ctx.stroke();
     if (this.state === 'drzy') {                                                   // sypiący się pył ostrzega z dołu
-      ctx.fillStyle = 'rgba(255,225,160,0.8)';
+      ctx.fillStyle = 'rgba(215,250,255,0.9)';
       for (let i = 0; i < 6; i++) { const p = (t * 1.6 + i / 6) % 1; ctx.fillRect(-q + i * w / 6, h * 0.6 + p * 90, 2, 2); }
     }
     ctx.restore();
