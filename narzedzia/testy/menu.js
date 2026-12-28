@@ -30,6 +30,6 @@ press('down'); press('down'); press('confirm'); step(20); is('options', 'Opcje z
 press('up'); press('confirm'); step(60); is('card', 'poziom można zacząć od nowa'); press('confirm'); step(5);
 press('pause'); step(20); press('up'); press('confirm'); step(5); is('path', 'pauza → ścieżka krainy'); assert.equal(G.mapSel, 1); step(20);
 press('pause'); step(20); is('map', 'ze ścieżki na mapę');
-Save.data.unlocked = 10; press('right'); assert.equal(G.landSel, 1); press('right'); assert.equal(G.landSel, 2); press('confirm'); step(60); is('card', 'kraina z jednym poziomem startuje od razu');
+Save.data.unlocked = 15; for (const k of [1, 2, 3]) { press('right'); assert.equal(G.landSel, k); } press('confirm'); step(60); is('card', 'kraina z jednym poziomem startuje od razu');
 press('confirm'); step(5); press('pause'); step(20); press('up'); press('confirm'); step(5); is('map', 'a z pauzy wraca się na mapę');
 press('pause'); step(20); press('pause'); is('menu', 'Esc z mapy wraca do menu');

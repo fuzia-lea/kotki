@@ -253,7 +253,7 @@ function drawPieces(ctx) {
   }
 }
 
-const DUST_COLORS = ['#cdb48c', '#b7a6e6', '#d4c3bb', '#ffffff', '#d8c8a8', '#a9d8c0', '#e8c878', '#d9b0e6', '#9adcec', '#e8f8ff', '#cfa0f0', '#ffcf7a', '#d86a90'];
+const DUST_COLORS = ['#cdb48c', '#b7a6e6', '#d4c3bb', '#ffffff', '#d8c8a8', '#a9d8c0', '#e8c878', '#d9b0e6', '#9adcec', '#e8f8ff', '#cfa0f0', '#ffcf7a', '#d86a90', '#d8e08a', '#e0d8a0', '#ecd08a', '#b8d08a'];
 
 function burst(x, y, color, n = 12, speed = 120) {
   for (let i = 0; i < n; i++) {
@@ -291,6 +291,8 @@ function respawn() {
   c.facing = 1;
   c.invuln = 1.2;
   for (const st of G.level.stalactites) st.reset();
+  for (const g of G.level.gates) g.reset();
+  for (const p of G.level.platforms) if (p instanceof FlyBook) p.reset();
   c.timeCd = 0;                             // po wpadce moc jest od razu gotowa
   if (LEVELS[G.levelIndex].escape) {      // ucieczka rusza od kamienia, z chwilą na oddech
     G.scroll = Math.max(0, c.cx - 230);
@@ -375,6 +377,7 @@ function updatePlay(dt) {
   G.levelTime += wdt;
 
   for (const pl of level.platforms) pl.update(wdt);
+  for (const g of level.gates) g.update(wdt, dt, c);
   for (const st of level.stalactites) if (st.fall(wdt, level, c)) {
     Sfx.shatter(); shake(3);
     burst(st.x + st.w / 2, st.y + st.h - 6, '#aef4ff', 14, 130);
@@ -834,7 +837,8 @@ function renderWorld() {
   for (const w of G.level.winds) w.draw(ctx, wt);
   drawTiles(ctx, G.level, camX, camY);
   drawIce(ctx, G.level, camX, wt);
-  for (const pl of G.level.platforms) if (onScreen(pl, camX)) pl.draw(ctx, wt);
+  for (const g of G.level.gates) if (Math.abs(g.x - camX - VIEW_W / 2) < 900) g.draw(ctx, wt, G.level.index);
+  for (const pl of G.level.platforms) if (pl instanceof Cog ? Math.abs(pl.cx - camX - VIEW_W / 2) < 560 : onScreen(pl, camX)) pl.draw(ctx, wt);
   for (const sp of G.springs) if (onScreen(sp, camX)) sp.draw(ctx, wt);
   for (const hz of G.level.hazards) drawHazard(ctx, hz, wt);
   for (const r of G.runes) r.draw(ctx, wt);

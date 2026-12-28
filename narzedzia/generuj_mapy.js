@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 function L(w, h = 14) {
   const g = Array.from({ length: h }, () => Array(w).fill('.'));
-  const movers = [], winds = [], logs = [], leaves = [], blinks = [];
+  const movers = [], winds = [], logs = [], leaves = [], blinks = [], gates = [], books = [], wheels = [];
   const api = {
     // krusząca się platforma
     crumble(c0, c1, y) { for (let c = c0; c <= c1; c++) { if (g[h - y][c] !== '.') throw new Error(`zajete = c${c} y${y}`); g[h - y][c] = '='; } return api; },
@@ -20,6 +20,16 @@ function L(w, h = 14) {
     ice(c0, c1, y) { for (let c = c0; c <= c1; c++) { if (g[h - y][c] !== '#') throw new Error(`lód bez ziemi c${c} y${y}`); g[h - y][c] = 'I'; } return api; },
     // migoczący kryształ: faza 0 i 0.5 = dwa naprzemienne rytmy (na chwilę oba są widoczne)
     blink(c, w, y, faza) { blinks.push({ c, r: h - y, w, czas: 3.2, faza }); return api; },
+    // brama w kolumnie c na ziemi o wysokości y (nad nią mur po sam szczyt), przycisk w (bc, by), drugi zawsze 2 pola za bramą; otwarta `czas` s
+    gate(c, y, bc, by, czas) {
+      for (let q = y + 4; q <= h; q++) g[h - q][c] = '#';
+      for (const [a, b] of [[bc, by], [c + 2, y]]) if (g[h - 1 - b][a] !== '.' || g[h - b][a] !== '#') throw new Error(`przycisk c${a} y${b}`);
+      gates.push({ c, r: h - y - 3, btns: [{ c: bc, r: h - 1 - by }, { c: c + 2, r: h - 1 - y }], czas }); return api;
+    },
+    // latająca książka (2 pola): z kotkiem leci o dc kolumn i dy rzędów w górę w `czas` s
+    book(c, y, dc, dy, czas) { books.push({ c, r: h - y, dc, dr: -dy, czas }); return api; },
+    // koło zębate: oś w kolumnie c na wysokości y, promień R, n podestów, obrót w `czas` s
+    wheel(c, y, R, n, czas) { wheels.push({ c, r: h - y, R, n, czas }); return api; },
     // słup wiatru: kolumny c0..c1, od dołu mapy do rzędu yTop włącznie
     wind(c0, c1, yTop) { winds.push({ c: c0, r: h - 1 - yTop, w: c1 - c0 + 1, h: yTop + 1 }); return api; },
     ground(c0, c1, y) { for (let c = c0; c <= c1; c++) for (let r = h - y; r < h; r++) g[r][c] = '#'; return api; },
@@ -27,7 +37,7 @@ function L(w, h = 14) {
     ceil(c0, c1, rows) { for (let c = c0; c <= c1; c++) for (let r = 0; r < rows; r++) g[r][c] = '#'; return api; },
     at(ch, c, y) { if (g[h - 1 - y][c] !== '.') throw new Error(`zajete ${ch} c${c} y${y}`); g[h - 1 - y][c] = ch; return api; },
     row(ch, c0, c1, y) { for (let c = c0; c <= c1; c++) api.at(ch, c, y); return api; },
-    out() { return { map: g.map(r => r.join('')), movers, winds, logs, leaves, blinks }; },
+    out() { return { map: g.map(r => r.join('')), movers, winds, logs, leaves, blinks, gates, books, wheels }; },
   };
   return api;
 }
@@ -208,6 +218,59 @@ levels.push(L(104)
   .move(87, 2, 6, 6, 0, 6).plat(96, 97, 9).at('Z', 97, 9)
   .out());
 
+// Ruiny 2. Zarośnięty Dziedziniec – przyciski na łapkę i bramy
+levels.push(L(104)
+  .ground(0, 30, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).gate(14, 3, 10, 3, 3).at('T', 12, 3)
+  .at('R', 18, 3).at('T', 20, 3).at('M', 22, 3).at('X', 25, 3).at('T', 27, 3).at('K', 29, 3).plat(22, 24, 6).at('T', 23, 6)
+  .ground(34, 50, 3).at('R', 35, 3).at('T', 37, 3).row('^', 41, 42, 3).at('T', 41, 6).at('T', 44, 3).gate(46, 3, 38, 3, 4)
+  .plat(36, 38, 6).plat(40, 42, 9).at('Z', 41, 9).at('T', 50, 3)
+  .ground(54, 78, 4).at('R', 55, 4).at('T', 57, 4).at('W', 58, 6).at('T', 60, 4).at('X', 62, 4).at('K', 66, 4).at('T', 68, 4)
+  .plat(63, 65, 7).gate(71, 4, 64, 7, 4).at('T', 75, 4).plat(74, 75, 7).at('T', 74, 7).plat(77, 78, 10).at('Z', 78, 10)
+  .ground(82, 103, 3).at('R', 83, 3).at('T', 85, 3).row('^', 88, 89, 3).at('T', 88, 6).at('X', 91, 3).at('K', 94, 3).at('T', 95, 3)
+  .plat(91, 93, 6).at('T', 92, 6).plat(87, 88, 9).at('Z', 87, 9).gate(97, 3, 86, 3, 4.5).at('T', 101, 3).at('T', 102, 3)
+  .out());
+
+// Ruiny 3. Ogrody Czarodzieja – latające książki
+levels.push(L(112)
+  .ground(0, 12, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).at('M', 10, 3).book(13, 3, 6, 0, 2.2).at('T', 17, 4)
+  .ground(22, 34, 3).at('R', 23, 3).at('T', 25, 3).at('X', 27, 3).at('K', 31, 3).at('T', 33, 3).at('W', 28, 6)
+  .book(27, 6, 3, 3, 1.8).plat(34, 36, 10).at('Z', 35, 10)
+  .book(36, 3, 6, 3, 2.4).at('T', 40, 6)
+  .ground(46, 58, 5).at('R', 47, 5).at('T', 49, 5).row('^', 51, 52, 5).at('T', 51, 8).at('X', 54, 5).at('T', 55, 5).at('K', 57, 5)
+  .book(59, 5, 8, 0, 2.6).at('T', 62, 6).at('T', 66, 6)
+  .ground(71, 82, 4).at('R', 72, 4).at('T', 74, 4).at('M', 76, 4).at('T', 78, 4).at('X', 79, 4).at('K', 81, 4)
+  .plat(74, 76, 7).at('T', 75, 7).book(77, 7, 0, 3, 1.8).plat(80, 82, 11).at('Z', 81, 11)
+  .book(83, 4, 4, 2, 2).at('T', 86, 6).book(90, 6, 5, -2, 2).at('T', 93, 6)
+  .ground(98, 111, 3).at('R', 99, 3).at('T', 101, 3).row('~', 103, 104, 3).at('T', 103, 6).at('T', 106, 3).at('X', 107, 3).at('K', 109, 3).at('T', 110, 3)
+  .plat(100, 101, 6).at('T', 100, 6).plat(104, 106, 9).at('Z', 105, 9)
+  .out());
+
+// Ruiny 4. Podniebne Zegary – obracające się koła zębate
+levels.push(L(110)
+  .ground(0, 12, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).at('M', 10, 3).wheel(17, 4, 2.5, 4, 7).at('T', 17, 7)
+  .ground(22, 34, 3).at('R', 23, 3).at('T', 25, 3).at('T', 28, 3).at('X', 30, 3).at('K', 33, 3).at('W', 28, 6)
+  .wheel(38, 6, 3, 4, 7).at('T', 38, 9).plat(41, 43, 11).at('Z', 42, 11)
+  .ground(43, 55, 6).at('R', 44, 6).at('T', 46, 6).row('^', 48, 49, 6).at('T', 48, 9).at('T', 51, 6).at('M', 53, 6).at('T', 55, 6)
+  .wheel(61, 6, 3, 4, 7).at('T', 61, 9)
+  .ground(67, 80, 4).at('R', 68, 4).at('T', 70, 4).at('X', 72, 4).at('K', 75, 4).at('T', 77, 4).at('T', 79, 4)
+  .plat(70, 72, 7).at('T', 71, 7).plat(74, 76, 10).at('Z', 75, 10)
+  .wheel(84, 5, 2.5, 4, 7).at('T', 84, 8).wheel(91, 5, 2.5, 4, 7).at('T', 91, 8).plat(87, 88, 10).at('Z', 87, 10)
+  .ground(96, 109, 3).at('R', 97, 3).at('T', 99, 3).row('^', 101, 102, 3).at('T', 101, 6).at('X', 104, 3).at('T', 105, 3).at('K', 107, 3).at('T', 108, 3)
+  .out());
+
+// Ruiny 5. Ucieczka przy Pełni – bramy, książki i koła w pośpiechu
+levels.push(L(152)
+  .ground(0, 18, 3).at('P', 5, 3).at('T', 8, 3).at('T', 10, 3).gate(15, 3, 11, 3, 3)
+  .ground(22, 36, 3).at('T', 24, 3).row('^', 27, 27, 3).at('T', 27, 6).at('M', 31, 3).at('T', 34, 3)
+  .book(37, 3, 5, 0, 1.3).at('T', 40, 4)
+  .ground(45, 61, 3).at('R', 46, 3).at('T', 48, 3).at('T', 52, 3).row('^', 54, 54, 3).at('T', 54, 6).gate(58, 3, 50, 3, 4)
+  .wheel(66, 4, 2.5, 4, 6).at('T', 66, 7)
+  .ground(71, 85, 4).at('R', 72, 4).at('T', 74, 4).at('T', 77, 4).at('M', 80, 4).at('T', 83, 4).crumble(87, 90, 5).at('T', 88, 6)
+  .ground(93, 105, 3).at('R', 94, 3).at('T', 96, 3).row('^', 99, 100, 3).at('T', 99, 6).at('T', 103, 3).book(106, 3, 5, 0, 1.3).at('T', 109, 4)
+  .ground(114, 151, 3).at('R', 115, 3).at('T', 117, 3).at('T', 122, 3).row('^', 125, 125, 3).at('T', 125, 6).gate(129, 3, 119, 3, 4)
+  .at('T', 133, 3).at('T', 136, 3).at('T', 139, 3).at('G', 145, 3)
+  .out());
+
 // 4. Zamek w Chmurach
 levels.push(L(110)
   .ground(0, 12, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).at('M', 10, 3)
@@ -276,8 +339,16 @@ const META = [
     grzybki: [10, 2], hints: [{ c: 0, t: '' }, { c: 3, t: 'Drżący stalaktyt zaraz spadnie, nie stój pod nim! Na leżący można wskoczyć' }, { c: 16, t: '' }] },
   { sekcja: 1, land: 12, name: 'Ucieczka z Głębin', subtitle: 'Jedno burczenie w brzuszku i runęła cała jaskinia. Biegiem!', required: 0, par: 38, muzyka: 'jaskinie5',
     escape: true, goni: 'lawina', poscig: [0.55, 0.15], grzybki: [8, 2], hints: [{ c: 0, t: 'Biegnij! Lawina kryształów jest tuż za tobą' }, { c: 14, t: '' }] },
-  { sekcja: 2, land: 2, name: 'Ruiny Zamku', subtitle: 'Stare mury pamiętają kocie łapki sprzed wieków.', required: 15, par: 65, muzyka: 'ruiny',
+  { sekcja: 2, land: 2, name: 'Złote Ruiny', subtitle: 'Stare mury pamiętają kocie łapki sprzed wieków.', required: 15, par: 65, muzyka: 'ruiny',
     grzybki: [1, 7, 6], hints: [{ c: 0, t: '' }, { c: 10, t: 'Latające płyty zabiorą cię wyżej' }, { c: 20, t: '' }] },
+  { sekcja: 2, land: 13, name: 'Zarośnięty Dziedziniec', subtitle: 'Kto ostatni przy bramie, ten zostaje bez kolacji.', required: 14, par: 75, muzyka: 'ruiny2',
+    grzybki: [1], hints: [{ c: 0, t: '' }, { c: 6, t: 'Stań na przycisku z łapką, a potem biegnij, zanim brama opadnie!' }, { c: 18, t: '' }] },
+  { sekcja: 2, land: 14, name: 'Ogrody Czarodzieja', subtitle: 'Te książki uciekły z biblioteki. Nie znoszą kar za przetrzymanie.', required: 14, par: 85, muzyka: 'ruiny3',
+    grzybki: [7, 6], hints: [{ c: 0, t: '' }, { c: 9, t: 'Wskocz na książkę, a poleci z tobą na drugą stronę' }, { c: 22, t: '' }] },
+  { sekcja: 2, land: 15, name: 'Podniebne Zegary', subtitle: 'Zegar bije dwunastą. Od trzystu lat.', required: 15, par: 90, muzyka: 'ruiny4',
+    grzybki: [6, 1], hints: [{ c: 0, t: '' }, { c: 9, t: 'Podesty krążą razem z kołem. Zeskocz w dobrym momencie!' }, { c: 22, t: '' }] },
+  { sekcja: 2, land: 16, name: 'Ucieczka przy Pełni', subtitle: 'Księżyc świeci, brzuszek burczy. W nogi!', required: 0, par: 40, muzyka: 'ruiny5',
+    escape: true, poscig: [0.54, 0.14], grzybki: [7, 1], hints: [{ c: 0, t: 'Biegnij! Przyciski z łapką otwierają bramy po drodze' }, { c: 14, t: '' }] },
   { sekcja: 3, land: 3, name: 'Zamek w Chmurach', subtitle: 'Smaczki czekają wysoko, wśród obłoków.', required: 15, par: 70, muzyka: 'chmury',
     grzybki: [3, 8, 5, 6], hints: [{ c: 0, t: '' }, { c: 14, t: 'Wskocz w podmuch wiatru, a uniesie cię do góry' }, { c: 26, t: '' }] },
   { sekcja: 4, land: 4, name: 'Kraina Zachodzącego Słońca', subtitle: 'Słońce chowa się za horyzont. Ostatnie smaczki czekają…', required: 16, par: 75, muzyka: 'zachod',
@@ -297,7 +368,7 @@ const HEAD = `// Poziomy gry. WYGENEROWANE przez narzedzia/generuj_mapy.js – z
 //   V  stalaktyt pod stropem
 //   P  start kotka
 // required = ile smaczków zebrać, par = czas (s) na gwiazdkę, grzybki = numery grafik mushroomN.png od lewej,
-// movers = ruchome płyty, winds = słupy wiatru, logs = pływające kłody, leaves = spadające liście, blinks = migoczące kryształy, hints = podpowiedzi,
+// movers = ruchome płyty, winds = słupy wiatru, logs = pływające kłody, leaves = spadające liście, blinks = migoczące kryształy, gates = bramy z przyciskami, books = latające książki, wheels = koła zębate, hints = podpowiedzi,
 // sekcja = kraina (indeks w SECTIONS), land = zestaw grafiki (bgN, tileN; od 0).
 `;
 let out = HEAD + `\nconst SECTIONS = ${JSON.stringify(SECTIONS)};\n` + '\nconst LEVELS = [\n';
@@ -311,7 +382,7 @@ levels.forEach((lv, i) => {
   if (!m.escape && n.Z !== 3) throw new Error('mają być 3 złote rybki');
   out += '  {\n';
   for (const [k, v] of Object.entries(m)) out += `    ${k}: ${JSON.stringify(v)},\n`;
-  for (const k of ['movers', 'winds', 'logs', 'leaves', 'blinks']) out += `    ${k}: ${JSON.stringify(lv[k])},\n`;
+  for (const k of ['movers', 'winds', 'logs', 'leaves', 'blinks', 'gates', 'books', 'wheels']) out += `    ${k}: ${JSON.stringify(lv[k])},\n`;
   out += '    map: [\n';
   out += lv.map.map(r => `      '${r}',`).join('\n') + '\n    ],\n  },\n';
 });

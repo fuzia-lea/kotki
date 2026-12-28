@@ -109,6 +109,7 @@ const STONE = [
   ['#ffffff', '#c3b8ec', '#ffd9f4'], ['#2d2a6e', '#15123c', '#6fd8ff'],
   ['#4c5a46', '#26352f', '#6fe0a0'], ['#8a6236', '#4a321c', '#ffd34a'], ['#6a4a7c', '#35264a', '#dd9ae6'], ['#2f5578', '#14304c', '#4fd4e8'],
   ['#4f86c8', '#1f3f80', '#e8f8ff'], ['#6a48a8', '#34246a', '#ff9af0'], ['#8a5a3a', '#4a2e24', '#ffc04a'], ['#4a3a7a', '#221c4c', '#ff6a7a'],
+  ['#a39a8c', '#645a52', '#d8e04a'], ['#a898a8', '#64566a', '#f0b0f0'], ['#a8886a', '#5c4444', '#ffc86a'], ['#6a6a9a', '#34345e', '#a8e8ff'],
 ];
 function drawSlab(ctx, x, y, w, h, land, seed) {
   const [a, b, edge] = STONE[land];
@@ -365,6 +366,159 @@ class Stalactite {
       ctx.fillStyle = 'rgba(215,250,255,0.9)';
       for (let i = 0; i < 6; i++) { const p = (t * 1.6 + i / 6) % 1; ctx.fillRect(-q + i * w / 6, h * 0.6 + p * 90, 2, 2); }
     }
+    ctx.restore();
+  }
+}
+
+// ---------------------------------------------------------------- RUINY: bramy, książki, koła zębate
+// Brama: przycisk na łapkę otwiera ją na `czas` sekund (odlicza się po zejściu z przycisku). Drugi przycisk jest za bramą, więc zawsze można wrócić.
+const GATE_H = 3;
+class Gate {
+  constructor(d) {
+    this.c = d.c; this.r = d.r; this.x = d.c * TILE; this.y = d.r * TILE; this.w = TILE; this.h = GATE_H * TILE;
+    this.time = d.czas; this.open = 0; this.k = 0; this.pressed = null; this.tick = 0;
+    this.btns = d.btns.map(b => ({ x: b.c * TILE + 1, y: b.r * TILE, w: TILE - 2, h: TILE, down: 0 }));
+  }
+  reset() { this.open = 0; this.pressed = null; }
+  // dt = czas świata (stoi przy mocy Fuzi), real = czas animacji
+  update(dt, real, cat) {
+    let on = null;
+    for (const b of this.btns) {
+      if (cat.onGround && cat.x + cat.w > b.x + 3 && cat.x < b.x + b.w - 3 && Math.abs(cat.y + cat.h - b.y - b.h) < 3) on = b;
+      b.down += ((on === b ? 1 : 0) - b.down) * Math.min(1, real * 18);
+    }
+    if (on) {
+      if (!this.pressed && !this.open) Sfx.gateOpen();
+      this.open = this.time;
+    } else if (this.open > 0) {
+      const before = Math.ceil(this.open * 2);
+      this.open = Math.max(0, this.open - dt);
+      if (this.open && this.open < 1.5 && Math.ceil(this.open * 2) !== before) Sfx.tick(before);
+      if (!this.open) {
+        if (overlap(cat, this)) this.open = 0.05;       // nikogo nie przytrzaskuje
+        else Sfx.gateShut();
+      }
+    }
+    this.pressed = on;
+    this.k += ((this.open ? 1 : 0) - this.k) * Math.min(1, real * (this.open ? 9 : 14));
+  }
+  draw(ctx, t, land) {
+    const rgb = RUNE_COLORS[land], { x, y, w, h } = this, up = this.k * (h - 14), warn = this.open > 0 && this.open < 1.5 && Math.sin(this.open * 25) > 0;
+    const [sa, sb, moss] = STONE[land];                 // zamkowy mur nad bramą: cegły w przewiązce, jaśniejszy lewy brzeg, mech
+    for (let r = 0, by = y - 16; by > -16; r++, by -= 16) {
+      const cut = r % 2 ? 14 : 26;
+      for (const [bx, bw, k] of [[x - 5, cut, 0], [x - 5 + cut, w + 10 - cut, 1]]) {
+        ctx.fillStyle = hash(r * 3 + k + this.c) > 0.45 ? sa : sb; ctx.fillRect(bx, by, bw, 16);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fillRect(bx, by, bw, 1.5); ctx.fillStyle = 'rgba(15,8,20,0.45)'; ctx.fillRect(bx, by + 14.5, bw, 1.5); ctx.fillRect(bx + bw - 1.5, by, 1.5, 16);
+      }
+      if (hash(r + this.c * 2) > 0.72) { ctx.fillStyle = moss; ctx.globalAlpha = 0.75; ctx.beginPath(); ctx.ellipse(x - 4 + hash(r * 7) * w, by + 1, 7, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+    }
+    ctx.fillStyle = sb; ctx.fillRect(x - 9, y - 5, w + 18, 7); ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(x - 9, y - 5, w + 18, 1.5);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x - 4, y, w + 8, h); ctx.clip();
+    ctx.fillStyle = 'rgba(12,8,20,0.35)'; ctx.fillRect(x, y, w, h);
+    ctx.translate(0, -up);
+    for (let i = 0; i < 4; i++) {                       // żelazna krata z kolcami
+      const bx = x + 2 + i * 8.6, g = ctx.createLinearGradient(bx, 0, bx + 5, 0);
+      g.addColorStop(0, '#a9a4b4'); g.addColorStop(0.5, '#6d6778'); g.addColorStop(1, '#3a3544');
+      ctx.fillStyle = g; ctx.fillRect(bx, y - 4, 5, h - 6);
+      ctx.beginPath(); ctx.moveTo(bx - 1, y + h - 10); ctx.lineTo(bx + 6, y + h - 10); ctx.lineTo(bx + 2.5, y + h); ctx.fill();
+    }
+    for (let q = 10; q < h - 14; q += 24) {
+      ctx.fillStyle = '#4a4456'; ctx.fillRect(x - 1, y + q, w + 2, 6); ctx.fillStyle = '#c2bccb'; ctx.fillRect(x - 1, y + q, w + 2, 1.5);
+    }
+    ctx.restore();
+    glow(ctx, x + w / 2, y + 2, 26, rgb, this.open ? (warn ? 0.9 : 0.6) : 0.25);
+    ctx.fillStyle = this.open ? `rgb(${rgb})` : '#5a4a50'; drawPaw(ctx, x + w / 2, y - 10, 9);
+    for (const b of this.btns) {                        // przycisk: kamienna płytka z łapką
+      const s = b.down * 4, by = b.y + b.h - 8 + s, lit = this.open > 0;
+      glow(ctx, b.x + b.w / 2, by, 26, rgb, (lit ? 0.7 : 0.35) + Math.sin(t * 3 + b.x) * 0.1);
+      ctx.fillStyle = '#4c434e'; roundRect(ctx, b.x - 2, b.y + b.h - 4, b.w + 4, 6, 2); ctx.fill();
+      ctx.fillStyle = lit ? `rgb(${rgb})` : '#b0a294'; roundRect(ctx, b.x + 1, by, b.w - 2, 8 - s, 3); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(b.x + 4, by + 0.5, b.w - 8, 1.2);
+      ctx.fillStyle = `rgba(${rgb},${0.65 + Math.sin(t * 3) * 0.2})`; drawPaw(ctx, b.x + b.w / 2, by - 13 + Math.sin(t * 2.4) * 2, 6);
+    }
+  }
+}
+function drawPaw(ctx, x, y, s) {
+  const dot = (a, b, rx, ry) => { ctx.beginPath(); ctx.ellipse(x + a * s, y + b * s, rx * s, ry * s, 0, 0, Math.PI * 2); ctx.fill(); };
+  dot(0, 0.35, 0.55, 0.45); dot(-0.68, -0.15, 0.2, 0.28); dot(-0.25, -0.55, 0.2, 0.3); dot(0.25, -0.55, 0.2, 0.3); dot(0.68, -0.15, 0.2, 0.28);
+}
+// Pole zamkniętej bramy zatrzymuje jak ściana.
+function gateAt(level, tx, ty) {
+  for (const g of level.gates) if (!g.open && tx === g.c && ty >= g.r && ty < g.r + GATE_H) return true;
+  return false;
+}
+
+// Latająca książka: rusza, gdy kotek na niej stanie, a porzucona po chwili wraca na miejsce.
+class FlyBook {
+  constructor(d) {
+    this.x0 = this.x = d.c * TILE; this.y0 = this.y = this.prevY = d.r * TILE; this.w = 2 * TILE; this.h = 12;
+    this.mx = d.dc * TILE; this.my = d.dr * TILE; this.time = d.czas; this.dx = 0; this.hue = d.c % 3; this.reset();
+  }
+  reset() { this.q = 0; this.idle = 0; this.ridden = 0; }
+  step() { if (!this.ridden && this.q === 0) Sfx.book(); this.ridden = 1; }
+  update(dt) {
+    if (this.ridden) { this.idle = 0; this.q = Math.min(1, this.q + dt / this.time); }
+    else if ((this.idle += dt) > 0.8) this.q = Math.max(0, this.q - dt / this.time / 0.8);
+    this.ridden = 0;
+    const k = this.q * this.q * (3 - 2 * this.q), nx = this.x0 + this.mx * k;
+    this.prevY = this.y; this.dx = nx - this.x; this.x = nx; this.y = this.y0 + this.my * k;
+  }
+  draw(ctx, t) {
+    const { x, y, w } = this, cx = x + w / 2, fly = this.q > 0 && this.q < 1, flap = Math.sin(t * (fly ? 16 : 3)) * (fly ? 7 : 2.5);
+    const [cover, dark] = [['#b8324a', '#6e1a30'], ['#2f6fb8', '#183c70'], ['#7a3fb0', '#452068']][this.hue];
+    ctx.fillStyle = 'rgba(255,240,190,0.45)';                      // tor lotu
+    for (let i = 0; i <= 8; i++) { ctx.beginPath(); ctx.arc(this.x0 + w / 2 + this.mx * i / 8, this.y0 + 8 + this.my * i / 8, 1.3, 0, Math.PI * 2); ctx.fill(); }
+    glow(ctx, cx, y + 8, 46, '255,225,150', 0.4);
+    for (const s of [-1, 1]) {                                      // dwie okładki machają jak skrzydła, wierzch zostaje równy
+      ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(cx, y + 9); ctx.lineTo(cx + s * w / 2, y + 7 + flap); ctx.lineTo(cx + s * w / 2, y + 12 + flap); ctx.lineTo(cx, y + 15); ctx.fill();
+      ctx.fillStyle = cover; ctx.beginPath(); ctx.moveTo(cx, y + 6); ctx.lineTo(cx + s * (w / 2 + 2), y + 3 + flap); ctx.lineTo(cx + s * (w / 2 + 2), y + 8 + flap); ctx.lineTo(cx, y + 12); ctx.fill();
+      ctx.fillStyle = '#fff6dc'; ctx.beginPath(); ctx.moveTo(cx, y + 3); ctx.quadraticCurveTo(cx + s * w / 4, y - 3, cx + s * (w / 2 - 2), y + 1);
+      ctx.lineTo(cx + s * (w / 2 - 2), y + 4 + flap * 0.4); ctx.lineTo(cx, y + 9); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,90,60,0.5)'; ctx.lineWidth = 0.8;
+      for (const q of [2, 4.5]) { ctx.beginPath(); ctx.moveTo(cx + s * 5, y + q); ctx.lineTo(cx + s * (w / 2 - 7), y + q - 1.5); ctx.stroke(); }
+    }
+    ctx.strokeStyle = '#ffd36b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, y + 2); ctx.lineTo(cx, y + 14); ctx.stroke();
+    if (fly) for (let i = 0; i < 5; i++) { const p = (t * 1.4 + i / 5) % 1; ctx.fillStyle = `rgba(255,235,160,${1 - p})`; ctx.fillRect(cx - Math.sign(this.mx || 1) * p * 40 + hash(i) * 20 - 10, y + 14 + p * 16 + hash(i + 3) * 8, 2, 2); }
+  }
+}
+
+// Podest na kole zębatym: krąży wokół osi (cx, cy), zawsze poziomo. Zależy tylko od `t`; koło rysuje podest nr 0.
+class Cog {
+  constructor(d, i, land) {
+    this.cx = (d.c + 0.5) * TILE; this.cy = d.r * TILE; this.R = d.R * TILE; this.w = 56; this.h = 14;
+    this.n = d.n; this.i = i; this.time = d.czas; this.land = land; this.t = 0;
+    this.x0 = this.cx - this.R - this.w / 2; this.mx = this.R * 2; this.x = this.x0; this.y = this.prevY = this.cy; this.dx = 0;
+    this.update(0); this.dx = 0; this.prevY = this.y;
+  }
+  step() {}
+  update(dt) {
+    this.t += dt;
+    this.a = (this.t / this.time + this.i / this.n) * Math.PI * 2;
+    const nx = this.cx + Math.cos(this.a) * this.R - this.w / 2;
+    this.prevY = this.y; this.dx = nx - this.x; this.x = nx; this.y = this.cy + Math.sin(this.a) * this.R;
+  }
+  draw(ctx, t) {
+    if (this.i === 0) this.drawWheel(ctx);
+    drawSlab(ctx, this.x, this.y, this.w, this.h, this.land, this.i * 7 + this.cx);
+    ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(this.x + this.w / 2, this.y + 7, 3, 0, Math.PI * 2); ctx.fill();
+  }
+  drawWheel(ctx) {
+    const { cx, cy, R, n } = this, r = R - 16, teeth = Math.round(R / 5);
+    ctx.save(); ctx.translate(cx, cy + 7); ctx.rotate(this.a);
+    const g = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r + 8);
+    g.addColorStop(0, '#f0b868'); g.addColorStop(0.7, '#b06a30'); g.addColorStop(1, '#6a3a20');
+    ctx.fillStyle = g; ctx.beginPath();
+    for (let k = 0; k < teeth; k++) for (const [o, q] of [[0, r], [0.18, r + 8], [0.5, r + 8], [0.68, r]]) { const a = (k + o) / teeth * Math.PI * 2; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+    ctx.closePath(); ctx.arc(0, 0, r - 13, 0, Math.PI * 2, true); ctx.fill('evenodd');
+    ctx.strokeStyle = 'rgba(255,225,160,0.55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, r - 12, 0, Math.PI * 2); ctx.stroke();
+    for (let k = 0; k < n; k++) {                      // ramiona prowadzą do podestów
+      ctx.save(); ctx.rotate(k / n * Math.PI * 2);
+      ctx.fillStyle = '#7e4826'; ctx.fillRect(6, -4.5, R - 6, 9); ctx.fillStyle = '#d8964e'; ctx.fillRect(6, -4.5, R - 6, 2.5); ctx.restore();
+    }
+    ctx.fillStyle = '#c98644'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5c3420'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 }

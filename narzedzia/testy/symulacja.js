@@ -14,6 +14,7 @@ setState('end'); step(5); render();
 for (const l of LEVELS) assert(Music.TRACKS[l.muzyka], 'utwór ' + l.muzyka);
 assert.deepEqual([...LEVELS.slice(0, 5).map(l => l.muzyka)], ['las', 'las2', 'las3', 'las4', 'las5']);
 assert.deepEqual([...LEVELS.slice(5, 10).map(l => l.muzyka)], ['jaskinie', 'jaskinie2', 'jaskinie3', 'jaskinie4', 'jaskinie5']);
+assert.deepEqual([...LEVELS.slice(10, 15).map(l => l.muzyka)], ['ruiny', 'ruiny2', 'ruiny3', 'ruiny4', 'ruiny5']);
 ok('wszystkie ekrany i krainy się rysują, każdy poziom ma muzykę');
 
 // 2) Bot: idzie w prawo, skacze przed przepaścią/ścianą/przeszkodą, zbiera smaczki.
@@ -191,6 +192,26 @@ G.cat.placeAt(st.x + st.w / 2, st.y - 6); step(20); assert(G.cat.onGround && Mat
 st = under(); step(30); stopNow(); step(440); assert(st.state === 'drzy' && G.fails === 0, 'w zatrzymanym czasie nie spada');
 G.catIndex = 0; loadLevel(at('jaskinie5')); setState('play'); G.enemies.length = 0; render(); step(Math.ceil(5 / STEP)); assert(G.fails >= 1, 'lawina dogania'); render();
 ok('lód, kryształy, stalaktyty i lawina działają, a moc Fuzi je zatrzymuje');
+
+// 5d) Elementy Ruin: bramy z przyciskami, książki, koła zębate
+const run = (dir, n) => { Input.held[dir] = true; step(n); Input.held[dir] = false; };
+const gateLevel = ci => { G.catIndex = ci; only(at('ruiny2')); return G.level.gates[0]; };
+let ga = gateLevel(0); G.cat.placeAt(12.5 * 32, 11 * 32); step(5); run('right', 200);
+assert(G.cat.x + G.cat.w <= ga.x + 0.1 && !ga.open, 'zamknięta brama zatrzymuje'); render();
+ga = gateLevel(0); G.cat.placeAt(ga.btns[0].x + 15, 11 * 32); step(5); assert(ga.open === ga.time, 'przycisk otwiera'); step(200); assert(ga.open === ga.time, 'otwarta, póki kotek stoi'); render();
+run('right', 170); assert(G.cat.x > ga.x + 32 && G.fails === 0, 'kotek przebiega'); step(Math.ceil((ga.time + 0.5) / STEP));
+G.cat.placeAt(ga.x + 48, 11 * 32); step(200); run('left', 60); assert(!ga.open || G.cat.x > ga.x + 31, 'za bramą nie da się utknąć');
+G.cat.placeAt(ga.btns[1].x + 15, 11 * 32); step(5); assert(ga.open > 0); run('left', 90); assert(G.cat.x < ga.x, 'drugi przycisk pozwala wrócić');
+ga.open = 0.02; G.cat.placeAt(ga.x + 16, 11 * 32); step(60); assert(ga.open > 0, 'brama nikogo nie przytrzaskuje');
+ga = gateLevel(1); G.cat.placeAt(ga.btns[0].x + 15, 11 * 32); step(5); G.cat.placeAt(12.5 * 32, 11 * 32); step(2); stopNow(); const go = ga.open; step(300); assert(ga.open === go, 'brama stoi w zatrzymanym czasie');
+G.catIndex = 1; only(at('ruiny3')); const bk = G.level.platforms.find(p => 'q' in p), onBook = () => { G.cat.placeAt(bk.x + bk.w / 2, bk.y - 5); step(20); };
+step(60); assert(bk.q === 0, 'książka czeka'); onBook(); const bo = G.cat.cx - bk.x; step(120); render(); assert(G.cat.onGround && bk.q > 0.3 && Math.abs(G.cat.cx - bk.x - bo) < 2, 'książka niesie');
+stopNow(); const bx = bk.x; step(200); assert(bk.x === bx, 'książka stoi w zatrzymanym czasie'); G.cat.placeAt(3 * 32, 11 * 32); step(900); assert(bk.q === 0, 'porzucona wraca');
+only(at('ruiny4')); const cg = G.level.platforms.find(p => 'R' in p && p.a > 3); G.cat.placeAt(cg.x + 28, cg.y - 5); step(20); const cy0 = cg.y, co = G.cat.cx - cg.x; step(100); render();
+assert(G.cat.onGround && Math.abs(cg.y - cy0) > 5 && Math.abs(G.cat.cx - cg.x - co) < 2 && Math.abs(G.cat.bottom - cg.y) < 1.5, 'koło wozi kotka');
+stopNow(); const ca = cg.a; step(200); assert(cg.a === ca && G.cat.onGround, 'koło stoi w zatrzymanym czasie');
+G.catIndex = 0;
+ok('bramy, książki i koła zębate działają, a moc Fuzi je zatrzymuje');
 
 // 6) Przejście całej gry od zera: gwiazdki, złote rybki, mapa, finał, zapis
 const press = a => { Input.pressed[a] = true; step(1); };

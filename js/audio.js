@@ -96,6 +96,9 @@ const Sfx = (() => {
     poof()  { noise(0.35, 0.3, 900, 0, 'lowpass'); tone(520, 0.3, 'triangle', 0.15, 140); },
     rotten(){ tone(300, 0.25, 'sawtooth', 0.12, 120); tone(90, 0.6, 'sawtooth', 0.12, 55, 0.2); },
     rumble(){ tone(70, 0.45, 'sawtooth', 0.12, 48); tone(95, 0.3, 'triangle', 0.18, 60, 0.15); },
+    gateOpen(){ noise(0.5, 0.22, 420, 0, 'lowpass'); tone(110, 0.45, 'sawtooth', 0.1, 190); tone(988, 0.12, 'sine', 0.14, null, 0.02); },
+    gateShut(){ noise(0.18, 0.35, 260, 0, 'lowpass'); tone(130, 0.2, 'square', 0.12, 60); },
+    book(){ for (let i = 0; i < 3; i++) noise(0.09, 0.16, 1500, i * 0.12); },
     lawina(){ noise(1.3, 0.3, 180, 0, 'lowpass'); noise(0.5, 0.16, 700, 0.25, 'lowpass'); tone(1900 + Math.random() * 900, 0.2, 'triangle', 0.05, 900, 0.3); tone(48, 1.1, 'sine', 0.3, 36); },
     shatter(){ noise(0.25, 0.3, 380, 0, 'lowpass'); noise(0.12, 0.2, 4200, 0, 'highpass'); tone(2200, 0.2, 'triangle', 0.09, 1200); },
     litter(){

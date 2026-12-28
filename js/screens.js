@@ -35,6 +35,15 @@ const THEMES = [
     ground: '#55403a', groundDark: '#3a2a28', top: '#d88a1e', topLight: '#ffc04a' },
   { kind: 'cave', sky: ['#101c4a', '#c03a40'], far: '#241c50', near: '#140f30', particle: '#ff9a7a', ciemno: 0.65,
     ground: '#1c2048', groundDark: '#121532', top: '#8a2a58', topLight: '#d84a70' },
+  // sekcja Ruiny Zamku, poziomy 2–5: Zarośnięty Dziedziniec, Ogrody Czarodzieja, Podniebne Zegary, Ucieczka przy Pełni
+  { kind: 'ruins', sky: ['#4a9ae0', '#e0f0fa'], far: '#6a8a9a', near: '#3a5a4a', particle: '#fff6c0',
+    ground: '#5e4a48', groundDark: '#443534', top: '#8aa82a', topLight: '#d8e04a' },
+  { kind: 'ruins', sky: ['#8a90e8', '#ffd8d0'], far: '#8a7aa8', near: '#4a4a5a', particle: '#ffb8f0',
+    ground: '#5e4a50', groundDark: '#44353c', top: '#8aa82a', topLight: '#d8e04a' },
+  { kind: 'ruins', sky: ['#8a4a98', '#ffb060'], far: '#6a4a80', near: '#3a2a48', particle: '#ffd08a',
+    ground: '#584452', groundDark: '#40303c', top: '#a89a28', topLight: '#e8d048' },
+  { kind: 'ruins', sky: ['#141a58', '#6a6ad0'], far: '#2a2f78', near: '#181c48', particle: '#a8e8ff', ciemno: 0.6,
+    ground: '#4e4048', groundDark: '#382e34', top: '#7a9a28', topLight: '#c8dc4a' },
 ];
 
 function hash(i) {

@@ -115,6 +115,20 @@ SONGS['jaskinie5'] = odmiana('jaskinie', tempo=336, key=57,      # Ucieczka z G�
           ('A', 'krysztal:echo glos:mel chorO staccato:ost taiko2 kontrabas:bas'), ('B', 'staccato:ost gitara:ost synteza:ost smyczki:mel fiddle:mel trabki:mel3 rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 gliss'),
           ('B', 'staccato:ost gitara:ost synteza:ost smyczki:mel fiddle:mel trabki:mel3 chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 kotly dzwony:blask gliss', 2)])
 
+# Poziomy 2–5 Ruin Zamku: ta sama melodia co 'ruiny'.
+SONGS['ruiny2'] = odmiana('ruiny', tempo=204, key=62,      # Zarośnięty Dziedziniec: słoneczna dworska melodia, lutnia i flet
+    form=[('A', 'lutnia:arp flet:mel'), ('A', 'lutnia:arp flet:mel fiddle:mel3 kontrabas:bas bodhran klaski'), ('B', 'dulcimer:arp skrzypce:mel flet:mel rogi:kontra pad kontrabas:bas taiko1 klaski gliss'),
+          ('A', 'harfa klarnet:mel cieply:cicho'), ('B', 'lutnia:arp smyczki:mel flet:mel akordeon:mel3 rogi:kontra pad kontrabas:bas sub taiko2 klaski gliss')])
+SONGS['ruiny3'] = odmiana('ruiny', tempo=192, key=66,      # Ogrody Czarodzieja: magicznie, dzwonki, harfa i głosy
+    form=[('A', 'harfa celesta:mel krysztal:echo'), ('A', 'harfa glos:mel celesta:arp cieply:cicho kontrabas:bas'), ('B', 'harfa flet:mel smyczki:mel chorO pad kontrabas:bas sub taiko1 dzwonki:blask gliss'),
+          ('A', 'pozytywka:mel+ fletnia:mel cieply:cicho'), ('B', 'harfa glos:mel smyczki:mel celesta:mel+ chor pad kontrabas:bas sub taiko1 bodhran dzwonki:blask gliss')])
+SONGS['ruiny4'] = odmiana('ruiny', tempo=232, key=60,      # Podniebne Zegary: tykający mechanizm, skubane struny i fagot
+    form=[('A', 'pizz:mel synteza:ost klaski'), ('A', 'pizz:mel fagot:mel- synteza:ost kontrabas:bas klaski bodhran'), ('B', 'staccato:ost klarnet:mel skrzypce:mel rogi:kontra kontrabas:bas taiko2 klaski gliss'),
+          ('A', 'pozytywka:mel+ pizz:mel wiolonczela:kontra'), ('B', 'staccato:ost synteza:ost smyczki:mel klarnet:mel trabki:mel3 rogi:kontra pad kontrabas:bas sub taiko2 werbel klaski dzwony:blask gliss')])
+SONGS['ruiny5'] = odmiana('ruiny', tempo=318, key=62,      # Ucieczka przy Pełni: dudy i gitary w pełnym galopie
+    form=[('A', 'burdon dudy:mel taiko2 staccato:ost'), ('A', 'burdon dudy:mel fiddle:mel staccato:ost gitara:ost kontrabas:bas sub werbel rock2'), ('B', 'staccato:ost gitara:ost smyczki:mel trabki:mel3 chor puzony:akcent kontrabas:bas sub taiko3 rock2 werbel gliss'),
+          ('A', 'glos:mel chorO staccato:ost taiko2 kontrabas:bas'), ('B', 'staccato:ost gitara:ost smyczki:mel dudy:mel trabki:mel3 rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 werbel kotly gliss', 2)])
+
 
 class Song:
     def __init__(self, name):

@@ -16,7 +16,7 @@ function parseLevel(def, index) {
     pxW: w * TILE, pxH: h * TILE,
     solid: new Uint8Array(w * h),
     ice: new Uint8Array(w * h),               // pola pokryte lodem (I): twarde i śliskie
-    hazards: [], spawn: null, objects: [], platforms: [], winds: [], stalactites: [],
+    hazards: [], spawn: null, objects: [], platforms: [], winds: [], stalactites: [], gates: [],
   };
   for (let r = 0; r < h; r++) {
     for (let c = 0; c < w; c++) {
@@ -45,6 +45,9 @@ function parseLevel(def, index) {
   for (const d of def.logs || []) level.platforms.push(new Log(d));
   for (const d of def.leaves || []) level.platforms.push(new Leaf(d));
   for (const d of def.blinks || []) level.platforms.push(new Blink(d));
+  for (const d of def.books || []) level.platforms.push(new FlyBook(d));
+  for (const d of def.wheels || []) for (let i = 0; i < d.n; i++) level.platforms.push(new Cog(d, i, level.index));
+  for (const d of def.gates || []) level.gates.push(new Gate(d));
   level.stalactites = level.stalactites.map(d => new Stalactite(d));
   level.platforms.push(...level.stalactites);     // po upadku można na nich stanąć
   for (const d of def.winds || []) level.winds.push(new Wind(d));
@@ -73,6 +76,9 @@ function onIce(level, b) {
   return level.ice[at(b.x + b.w / 2)] === 1;
 }
 
+// Ziemia albo zamknięta brama.
+function blocked(level, tx, ty) { return isSolid(level, tx, ty) || (level.gates.length > 0 && gateAt(level, tx, ty)); }
+
 function overlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
@@ -90,12 +96,12 @@ function moveBody(level, b, dt) {
     if (b.vx > 0) {
       const tx = Math.floor((b.x + b.w - 0.01) / TILE);
       for (let ty = top; ty <= bot; ty++) {
-        if (isSolid(level, tx, ty)) { b.x = tx * TILE - b.w; b.vx = 0; hitWall = true; break; }
+        if (blocked(level, tx, ty)) { b.x = tx * TILE - b.w; b.vx = 0; hitWall = true; break; }
       }
     } else if (b.vx < 0) {
       const tx = Math.floor(b.x / TILE);
       for (let ty = top; ty <= bot; ty++) {
-        if (isSolid(level, tx, ty)) { b.x = (tx + 1) * TILE; b.vx = 0; hitWall = true; break; }
+        if (blocked(level, tx, ty)) { b.x = (tx + 1) * TILE; b.vx = 0; hitWall = true; break; }
       }
     }
   }
@@ -109,12 +115,12 @@ function moveBody(level, b, dt) {
     if (b.vy > 0) {
       const ty = Math.floor((b.y + b.h - 0.01) / TILE);
       for (let tx = left; tx <= right; tx++) {
-        if (isSolid(level, tx, ty)) { b.y = ty * TILE - b.h; b.vy = 0; b.onGround = true; break; }
+        if (blocked(level, tx, ty)) { b.y = ty * TILE - b.h; b.vy = 0; b.onGround = true; break; }
       }
     } else if (b.vy < 0) {
       const ty = Math.floor(b.y / TILE);
       for (let tx = left; tx <= right; tx++) {
-        if (isSolid(level, tx, ty)) { b.y = (ty + 1) * TILE; b.vy = 0; break; }
+        if (blocked(level, tx, ty)) { b.y = (ty + 1) * TILE; b.vy = 0; break; }
       }
     }
   }
@@ -123,5 +129,5 @@ function moveBody(level, b, dt) {
 
 // Czy pod danym punktem (x, y) jest grunt – używane przez grzybki, by nie spadały z krawędzi.
 function groundBelow(level, x, y) {
-  return isSolid(level, Math.floor(x / TILE), Math.floor((y + 2) / TILE));
+  return blocked(level, Math.floor(x / TILE), Math.floor((y + 2) / TILE));
 }

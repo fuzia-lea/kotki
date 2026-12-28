@@ -1,0 +1,18 @@
+Załączam tło z mojej gry platformowej 2D jako wzór stylu: malarska kreska, miękkie światło. Narysuj w tym stylu nową postać: widmowego smoka, strażnika ruin zamku, który goni bohatera w nocnym poziomie.
+
+Wygląd: ogromny, półprzezroczysty smok z błękitnego, widmowego ognia. Jasnoniebieskie świecące oczy, rogi, grzywa z niebieskich płomieni, na szyi kamienna obroża z wyrytą runą. Majestatyczny i groźny, ale bajkowy i trochę zrzędliwy, bez krwi i ran. Oryginalna postać, nie wzoruj się na żadnym istniejącym smoku z gry, książki ani filmu.
+
+Jeden obraz podzielony na cztery równe pola (2 kolumny i 2 rzędy), w każdym ten sam smok w innej pozie:
+- lewe górne: leci, paszcza zamknięta, skrzydła uniesione
+- prawe górne: leci, paszcza lekko otwarta, skrzydła opuszczone
+- lewe dolne: ryczy z szeroko otwartą paszczą, bez ognia z pyska (ogień dorysuję w grze)
+- prawe dolne: zabawna mina, zatyka nos przednią łapą i mruży oczy
+
+Zasady:
+- smok dokładnie z boku i zwrócony w prawo;
+- w każdym polu widać tylko przód: głowę, szyję, przednie łapy i skrzydła; tułów w lewą stronę rozpływa się w niebieski dym;
+- we wszystkich polach ta sama wielkość, te same proporcje i to samo miejsce głowy, po prawej stronie pola;
+- smok wypełnia prawie całą wysokość pola, ale nie dotyka górnej, dolnej ani prawej krawędzi i nie wchodzi do sąsiedniego pola;
+- tło w całości jednolicie czarne (#000000), bez podłoża, ramek, linii między polami, szachownicy i napisów.
+
+Zrób obraz w największej dostępnej rozdzielczości.
