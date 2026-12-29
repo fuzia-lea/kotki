@@ -136,6 +136,8 @@ Ruiny Zamku, poziomy 2–5 (zestawy 14–17):
   python narzedzia/tlo_krainy.py "assets/oryginaly/ruiny_ogrody.png" --kraina 15 --trawa 387 --kamienie 419 --koniec 464 --przejscie 45 --obetnij 3 --fredzle-kolor
   python narzedzia/tlo_krainy.py "assets/oryginaly/ruiny_zegary.png" --kraina 16 --trawa 409 --kamienie 440 --koniec 464 --przejscie 45 --obetnij 3 --fredzle-kolor
   python narzedzia/tlo_krainy.py "assets/oryginaly/ruiny_pelnia.png" --kraina 17 --trawa 401 --kamienie 432 --koniec 464 --przejscie 45 --obetnij 3 --fredzle-kolor
+Widmowy smok (dragon.png, 4 klatki 768x512, wyrównane do obroży):
+  python narzedzia/smok.py assets/oryginaly/smok.png
 Menu i zakończenie: bg_menu.png = kopia assets/oryginaly/menu_drzewo.png (1672x941, bez kafelków).
 Jaskinia (duży obrazek, duże kamienie, brzegi nie pasują – stąd --kafelek i --lustro):
   python narzedzia/tlo_krainy.py "assets/oryginaly/Magiczna jaskinia kryształów z lśniącą rzeką.png" --kraina 2 --trawa 786 --kafelek 64 --kamienie 850 --koniec 941 --lustro --stonuj 0.65 0.8

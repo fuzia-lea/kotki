@@ -134,6 +134,7 @@ function loadLevel(i) {
   // numer złotej rybki = kolejność od lewej (tak jest zapisywana w postępie)
   G.golds = G.golds.sort((a, b) => a.c - b.c).map((o, n) => new GoldFish(o, n, Save.hasGold(i, n)));
   G.wave = null;
+  G.smok = null;
   G.poops = [];
   G.plopT = 0;
   G.collected = 0;
@@ -297,6 +298,7 @@ function respawn() {
   if (LEVELS[G.levelIndex].escape) {      // ucieczka rusza od kamienia, z chwilą na oddech
     G.scroll = Math.max(0, c.cx - 230);
     G.scrollWait = 1.1;
+    G.smok = null;                        // smok nadlatuje od nowa
     updateCamera(1, true);
   }
   burst(c.cx, c.y + c.h / 2, '#9ff6ff', 14, 90);
@@ -564,11 +566,11 @@ function updatePlay(dt) {
     else G.scroll += escapeSpeed() * wdt;
     G.scroll = Math.min(level.pxW - VIEW_W, Math.max(G.scroll, c.cx - VIEW_W * 0.62));
     G.rumbleT -= wdt;
-    const lawina = LEVELS[G.levelIndex].goni === 'lawina';
+    const goni = LEVELS[G.levelIndex].goni;
     if (G.rumbleT <= 0) {
-      if (lawina) { Sfx.lawina(); shake(2.5); G.rumbleT = 1.1; } else { Sfx.rumble(); G.rumbleT = 2.6; }
+      if (goni === 'lawina') { Sfx.lawina(); shake(2.5); G.rumbleT = 1.1; } else if (goni === 'smok') G.rumbleT = 9; else { Sfx.rumble(); G.rumbleT = 2.6; }
     }
-    if (c.cx < G.scroll + 14) { fail(lawina ? 'Lawina cię dopadła!' : 'Dogoniła cię!'); return; }
+    if (c.cx < G.scroll + 14) { fail({ lawina: 'Lawina cię dopadła!', smok: 'Smok cię dogonił!' }[goni] || 'Dogoniła cię!'); return; }
   }
 
   // sraczka
@@ -622,7 +624,7 @@ function updateEffects(dt) {
 
 function update(dt) {
   G.t += dt;
-  if (!timeStopped()) G.wt += dt;
+  if (!timeStopped()) { G.wt += dt; if (LEVELS[G.levelIndex].goni === 'smok') updateDragon(G, dt); }
   G.stateT += dt;
   G.iris = Math.min(1, G.iris + dt / 0.45);
   if (G.toasts.length && (G.toasts[0].t += dt) > 3.4) G.toasts.shift();

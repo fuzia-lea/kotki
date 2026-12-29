@@ -263,3 +263,11 @@ ok(`cała gra: ${N * 3} gwiazdek, ${GOLD} złotych rybek, zakończenie, stary i 
 Save.reset(); loadLevel(4); setState('play'); G.enemies.length = 0; step(Math.ceil(5 / STEP)); assert(G.fails >= 1);
 setState('play'); press('blur'); assert.equal(G.state, 'pause');
 ok('chmura w ucieczce goni, utrata fokusu wstrzymuje grę');
+// 8) Widmowy smok: nadlatuje, ryczy, łapie, stoi przy mocy Fuzi, na końcu zatyka nos
+G.catIndex = 1; loadLevel(at('ruiny5')); setState('play'); G.enemies.length = 0; step(100); render();
+assert(G.smok && G.smok.x > 0 && G.smok.roar > 0, 'smok ryczy'); stopNow(); const sx = G.smok.x, sf = G.smok.flap; step(200); render();
+assert(G.smok.x === sx && G.smok.flap === sf, 'smok stoi w zatrzymanym czasie');
+step(Math.ceil(9 / STEP)); assert(G.fails >= 1, 'smok dogania'); render();
+loadLevel(at('ruiny5')); setState('play'); G.enemies.length = 0; step(60); G.scroll = G.level.pxW - 640; G.cat.placeAt(G.goldLitter.x + 20, G.goldLitter.y + 18); step(150); render();
+assert(G.litterT > 0 && G.smok.fuj > 0 && G.smok.w[3] === 1, 'smok zatyka nos'); step(Math.ceil(2 / STEP)); render(); assert.notEqual(G.state, 'play');
+ok('widmowy smok goni, ryczy, staje przy mocy Fuzi i zatyka nos przy Złotej Kuwecie');

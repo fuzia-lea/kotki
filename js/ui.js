@@ -142,8 +142,93 @@ function drawAvalanche(ctx, t) {
     ctx.fillStyle = PAL[i % 3][i % 2]; ctx.globalAlpha = 0.6; ctx.fillRect(x, y, 2.5, 5); ctx.globalAlpha = 1;
   }
 }
+
+// Widmowy smok (Ruiny): dragon.png = 4 klatki 768×512 (skrzydła w górze, w dole, ryk, zatkany nos).
+// Leci tuż za kotkiem na jego wysokości; gdy kotek zwalnia, zostaje przy lewym brzegu i ryczy ogniem.
+// Łapie dopiero lewy brzeg ekranu (jak każdy pościg), smok jest obrazem tego zagrożenia.
+const DRAGON = { w: 768, h: 512, k: 0.42, nose: 704, mouth: 215, fireX: 672, fireY: 205 };
+const DRAGON_ROAR = 1.2, DRAGON_FLAP = 0.86;
+
+function updateDragon(g, dt) {
+  const catX = g.cat.cx - g.scroll, catY = g.cat.y + g.cat.h / 2 - g.cam.y;
+  if (!g.smok) g.smok = { x: -70, y: Math.max(110, Math.min(250, catY)), w: [1, 0, 0, 0], a: 0, flap: 0, roar: 0, next: 0.7, fuj: 0 };
+  const s = g.smok, meta = g.litterT > 0 || g.state === 'grow' || g.state === 'result';
+  if (meta && g.poofT <= 0) {                                 // Złota Kuweta: smok hamuje, zatyka nos i odsuwa się
+    if (!s.fuj) { Sfx.sneeze(); s.roar = 0; }
+    s.fuj += dt;
+  }
+  const nx = s.fuj ? Math.max(150, Math.min(250, catX - 90)) - Math.min(40, s.fuj * 14) : Math.max(62, Math.min(240, catX - 110));
+  const ny = Math.max(105, Math.min(255, catY - (s.fuj ? 30 : 0)));
+  s.x += (nx - s.x) * Math.min(1, dt * 2.6);
+  s.y += (ny - s.y) * Math.min(1, dt * 2.2);
+  const przed = s.flap % DRAGON_FLAP; s.flap += dt * (s.fuj ? 0.7 : 1);
+  if (g.state === 'play' && !s.fuj && g.poofT <= 0) {
+    if (s.flap % DRAGON_FLAP < przed) Sfx.flap();
+    if (s.roar > 0) s.roar -= dt;
+    else if ((s.next -= dt) <= 0) { s.roar = DRAGON_ROAR; s.next = catX < 200 ? 1.6 : 4.5; Sfx.roar(); shake(catX < 200 ? 3 : 1.8); }
+  }
+  const cel = s.fuj ? 3 : s.roar > 0 ? 2 : s.flap % DRAGON_FLAP < DRAGON_FLAP * 0.48 ? 0 : 1;
+  for (let i = 0; i < 4; i++) s.w[i] = Math.max(0, Math.min(1, s.w[i] + (i === cel ? 1 : -1) * dt / 0.16));
+  s.a = Math.min(1, s.a + dt * 2);
+  s.gap = catX - s.x;
+}
+
+function drawDragon(ctx, t) {
+  const s = G.smok, img = Assets.get('dragon');
+  const edge = ctx.createLinearGradient(0, 0, 70, 0);          // żar przy lewym brzegu: tu łapie
+  edge.addColorStop(0, 'rgba(40,120,255,0.75)'); edge.addColorStop(1, 'rgba(60,160,255,0)');
+  ctx.fillStyle = edge; ctx.fillRect(0, 0, 70, VIEW_H);
+  for (let i = 0; i < 16; i++) {                               // języki ognia liżące brzeg
+    const y = (i + 0.5) * VIEW_H / 16 + Math.sin(t * 2 + i) * 6, len = 20 + hash(i) * 18 + Math.sin(t * (6 + hash(i + 3) * 4) + i * 2) * 8;
+    for (const [q, col] of [[1, 'rgba(40,110,250,0.5)'], [0.55, 'rgba(130,215,255,0.55)']]) {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-2, y - 15 * q);
+      ctx.quadraticCurveTo(len * q * 0.7, y - 10 * q, len * q, y - 20 * q);          // czubek zagięty w górę
+      ctx.quadraticCurveTo(len * q * 0.8, y + 8 * q, -2, y + 15 * q); ctx.fill();
+    }
+  }
+  if (!s) return;
+  const D = DRAGON, k = D.k, px = n => Math.round(n * renderScale) / renderScale;
+  const x0 = px(s.x - D.nose * k), y0 = s.y - D.mouth * k + Math.sin(t * Math.PI * 2 / DRAGON_FLAP) * 5;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  glow(ctx, s.x - 70, s.y, 150, '70,160,255', 0.3 * s.a);
+  if (img) {
+    // paski szer. 32 px obrazka: przód stoi, ogon i skrzydła falują jak płomień
+    const n = 24, cw = D.w / n;
+    for (let f = 0; f < 4; f++) {
+      if (s.w[f] <= 0) continue;
+      ctx.globalAlpha = s.a * Math.min(1, s.w[f] * 1.8);
+      for (let i = 0; i < n; i++) {
+        const a = px(x0 + i * cw * k), b = px(x0 + (i + 1) * cw * k);
+        if (b <= 0) continue;
+        const luz = Math.max(0, 1 - i / 15), wave = Math.sin(t * 6.5 + i * 0.42) * 9 * luz * luz;
+        ctx.drawImage(img, f * D.w + i * cw, 0, cw, D.h, a, y0 + wave, b - a, D.h * k);
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else { ctx.fillStyle = '#5aa8ff'; ctx.beginPath(); ctx.ellipse(s.x - 40, s.y, 46, 34, 0, 0, Math.PI * 2); ctx.fill(); }
+  // ogień z paszczy – nigdy nie sięga kotka, bo sam nie rani
+  const sila = s.roar > 0 ? Math.min(1, (DRAGON_ROAR - s.roar) / 0.2, s.roar / 0.25) : 0, len = Math.min(95, s.gap - 14) * sila;
+  if (len > 12) {
+    const fx = x0 + D.fireX * k, fy = y0 + D.fireY * k;
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 26; i++) {
+      const p = (t * 2.4 + i / 26) % 1, r = 4 + p * 15, x = fx + p * len, y = fy + p * 8 + Math.sin(i * 2.4 + t * 9) * p * 11;
+      ctx.fillStyle = `rgba(${p < 0.35 ? '170,235,255' : p < 0.7 ? '60,150,255' : '40,70,220'},${0.5 * (1 - p)})`;
+      ctx.beginPath(); ctx.ellipse(x, y, r * 1.25, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  for (let i = 0; i < 14; i++) {                               // iskry za smokiem
+    const p = (t * (0.5 + hash(i) * 0.5) + hash(i + 8)) % 1;
+    ctx.fillStyle = `rgba(150,220,255,${0.7 * (1 - p) * s.a})`;
+    ctx.fillRect(s.x - 30 - p * 170 - hash(i + 2) * 40, s.y - 60 + hash(i + 5) * 130 - p * 25, 2.5, 2.5);
+  }
+  ctx.restore();
+  if (s.fuj > 0.5 && G.state !== 'result') text(ctx, 'Fuuuj!', s.x - 30, s.y - 92 - Math.sin(t * 3) * 3, 16, '#bfe6ff');
+}
 // Co goni kotka: pole `goni` w levels.js (domyślnie zielona chmura).
-function drawChaser(ctx, t, L) { (L.goni === 'lawina' ? drawAvalanche : drawChaseCloud)(ctx, t); }
+function drawChaser(ctx, t, L) { ({ lawina: drawAvalanche, smok: drawDragon }[L.goni] || drawChaseCloud)(ctx, t); }
 
 function drawEscapeHUD(ctx, g) {
   const x0 = 120, w = 400, goal = g.goldLitter.x;
@@ -151,7 +236,7 @@ function drawEscapeHUD(ctx, g) {
   ctx.fillStyle = 'rgba(255,255,255,0.18)'; roundRect(ctx, x0, 21, w, 6, 3);
   const k = Math.max(0, Math.min(1, g.cat.cx / goal)), q = Math.max(0, Math.min(1, g.scroll / goal));
   ctx.fillStyle = '#ffe36b'; roundRect(ctx, x0, 21, Math.max(6, w * k), 6, 3);
-  ctx.fillStyle = LEVELS[g.levelIndex].goni === 'lawina' ? '#8fb6ff' : '#9fd23c'; roundRect(ctx, x0, 21, Math.max(6, w * q), 6, 3);
+  ctx.fillStyle = { lawina: '#8fb6ff', smok: '#4fb4ff' }[LEVELS[g.levelIndex].goni] || '#9fd23c'; roundRect(ctx, x0, 21, Math.max(6, w * q), 6, 3);
   const img = Assets.get('cat_' + g.cat.def.id);
   if (img) ctx.drawImage(img, 256, 0, 256, 256, x0 + w * k - 14, 7, 28, 28);
   const lit = g.goldLitter.backImg;

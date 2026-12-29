@@ -308,7 +308,7 @@ levels.push(L(116)
 // Sekcje (krainy). Docelowo każda ma 4 poziomy i ucieczkę; na razie pełny jest Las.
 const SECTIONS = ['Zaczarowany Las', 'Kryształowe Jaskinie', 'Ruiny Zamku', 'Zamek w Chmurach', 'Kraina Zachodzącego Słońca'];
 const ID = ['las', 'jaskinie', 'ruiny', 'chmury', 'zachod'];
-// Opisy poziomów. goni = co ściga w ucieczce ('lawina'; bez pola: zielona chmura); sekcja = numer krainy (od 0; wielkość kota), land = zestaw grafiki (bgN, tileN; od 0);
+// Opisy poziomów. goni = co ściga w ucieczce ('lawina', 'smok'; bez pola: zielona chmura); sekcja = numer krainy (od 0; wielkość kota), land = zestaw grafiki (bgN, tileN; od 0);
 // poscig = prędkość chmury [początek, przyrost] jako część prędkości kota; hints = podpowiedzi pokazywane od kolumny c.
 // W podpowiedziach {umiejetnosc} zamienia się na opis zdolności wybranego kota.
 const META = [
@@ -348,7 +348,7 @@ const META = [
   { sekcja: 2, land: 15, name: 'Podniebne Zegary', subtitle: 'Zegar bije dwunastą. Od trzystu lat.', required: 15, par: 90, muzyka: 'ruiny4',
     grzybki: [6, 1], hints: [{ c: 0, t: '' }, { c: 9, t: 'Podesty krążą razem z kołem. Zeskocz w dobrym momencie!' }, { c: 22, t: '' }] },
   { sekcja: 2, land: 16, name: 'Ucieczka przy Pełni', subtitle: 'Księżyc świeci, brzuszek burczy. W nogi!', required: 0, par: 40, muzyka: 'ruiny5',
-    escape: true, poscig: [0.54, 0.14], grzybki: [7, 1], hints: [{ c: 0, t: 'Biegnij! Przyciski z łapką otwierają bramy po drodze' }, { c: 14, t: '' }] },
+    escape: true, goni: 'smok', poscig: [0.54, 0.14], grzybki: [7, 1], hints: [{ c: 0, t: 'Smok leci! Biegnij, a łapki otworzą ci bramy' }, { c: 14, t: '' }] },
   { sekcja: 3, land: 3, name: 'Zamek w Chmurach', subtitle: 'Smaczki czekają wysoko, wśród obłoków.', required: 15, par: 70, muzyka: 'chmury',
     grzybki: [3, 8, 5, 6], hints: [{ c: 0, t: '' }, { c: 14, t: 'Wskocz w podmuch wiatru, a uniesie cię do góry' }, { c: 26, t: '' }] },
   { sekcja: 4, land: 4, name: 'Kraina Zachodzącego Słońca', subtitle: 'Słońce chowa się za horyzont. Ostatnie smaczki czekają…', required: 16, par: 75, muzyka: 'zachod',

@@ -100,6 +100,10 @@ const Sfx = (() => {
     gateShut(){ noise(0.18, 0.35, 260, 0, 'lowpass'); tone(130, 0.2, 'square', 0.12, 60); },
     book(){ for (let i = 0; i < 3; i++) noise(0.09, 0.16, 1500, i * 0.12); },
     lawina(){ noise(1.3, 0.3, 180, 0, 'lowpass'); noise(0.5, 0.16, 700, 0.25, 'lowpass'); tone(1900 + Math.random() * 900, 0.2, 'triangle', 0.05, 900, 0.3); tone(48, 1.1, 'sine', 0.3, 36); },
+    // widmowy smok: machnięcie skrzydeł, ryk z syczącym ogniem, obrzydzone kichnięcie na końcu
+    flap(){ noise(0.32, 0.22, 260, 0, 'lowpass'); noise(0.22, 0.07, 900, 0.06); },
+    roar(){ tone(150, 1.0, 'sawtooth', 0.16, 58); tone(97, 1.1, 'square', 0.09, 44, 0.04); tone(420, 0.7, 'triangle', 0.08, 170, 0.05); noise(1.0, 0.3, 480, 0.05, 'lowpass'); noise(0.9, 0.12, 2600, 0.25, 'highpass'); },
+    sneeze(){ tone(240, 0.35, 'sawtooth', 0.08, 420); noise(0.3, 0.3, 1600, 0.4); tone(520, 0.3, 'sawtooth', 0.1, 130, 0.4); },
     shatter(){ noise(0.25, 0.3, 380, 0, 'lowpass'); noise(0.12, 0.2, 4200, 0, 'highpass'); tone(2200, 0.2, 'triangle', 0.09, 1200); },
     litter(){
       for (let i = 0; i < 4; i++) noise(0.12, 0.25, 3000, i * 0.18, 'highpass');

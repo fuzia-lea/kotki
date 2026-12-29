@@ -11,7 +11,7 @@ const Assets = (() => {
     'treat', 'rotten', 'litter_front', 'treat_fish', 'rotten_fish',
     'shard1', 'shard2', 'shard3', 'shard4', 'shard5', 'litter', 'poop', 
     'rune1_off', 'rune1_on', 'rune2_off', 'rune2_on', 'rune3_off', 'rune3_on', 'rune4_off', 'rune4_on', 'rune5_off', 'rune5_on',
-    'wisp', 'thorns', 'puddle',
+    'wisp', 'thorns', 'puddle', 'dragon',
     'mushroom1', 'mushroom2', 'mushroom3', 'mushroom4', 'mushroom5',
     'mushroom6', 'mushroom7', 'mushroom8', 'mushroom9', 'mushroom10',
     'bg1', 'bg2', 'bg3', 'bg4', 'bg5', 'bg6', 'bg7', 'bg8', 'bg9',
