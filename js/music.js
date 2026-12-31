@@ -43,6 +43,10 @@ const Music = (() => {
     chmury2: { ...TRACKS.chmury, bpm: 76, root: 48 }, chmury3: { ...TRACKS.chmury, bpm: 104, root: 50, arp: 'triangle' },
     chmury4: { ...TRACKS.chmury, bpm: 92, root: 57, lead: 'triangle' }, chmury5: { ...TRACKS.chmury, bpm: 160, root: 50, scale: 'minor', polka: true, lead: 'square' },
   });
+  Object.assign(TRACKS, {                       // i poziomy 2–5 Krainy Zachodzącego Słońca
+    zachod2: { ...TRACKS.zachod, bpm: 82, root: 57 }, zachod3: { ...TRACKS.zachod, bpm: 90, root: 64, lead: 'sine', arp: 'sine' },
+    zachod4: { ...TRACKS.zachod, bpm: 98, root: 62, arp: 'sine' }, zachod5: { ...TRACKS.zachod, bpm: 160, root: 60, polka: true, lead: 'square' },
+  });
   for (const k in TRACKS) TRACKS[k].mel = TRACKS[k].mel.split(' ');
 
   let on = store.get('kotek_muzyka', true) !== false;

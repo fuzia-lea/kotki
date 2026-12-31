@@ -287,8 +287,118 @@ function drawLightning(ctx, t) {
   for (let i = 1; i < 8; i++) ctx.lineTo(x0 + (hash(n * 9 + i) - 0.5) * 46, i * 22);
   ctx.stroke();
 }
+// Noc w poziomie z przełącznikiem: tło ciemnieje i wychodzą gwiazdy (k = 0 dzień, 1 noc).
+function drawNight(ctx, k, t, camX) {
+  if (k < 0.02) return;
+  const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  g.addColorStop(0, `rgba(10,14,72,${0.82 * k})`); g.addColorStop(1, `rgba(38,34,120,${0.6 * k})`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  for (let i = 0; i < 60; i++) {
+    const x = (((hash(i) * 700 - camX * 0.12) % 700) + 700) % 700 - 30, y = hash(i + 50) * 210, r = 0.7 + hash(i + 9) * 1.2;
+    ctx.fillStyle = `rgba(255,252,225,${k * (0.45 + 0.45 * Math.sin(t * (1 + hash(i + 3) * 2) + i))})`; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// Wielki Cień Kota (Zachód): głowa i łapy z czarnego dymu, czerwone oczy, w środku połknięte gwiazdy.
+// Biegnie tuż za kotkiem, co pewien czas syczy. Łapie lewy brzeg ekranu; przy Złotej Kuwecie kicha i rozwiewa się.
+const SHADOW_HISS = 1.1;
+function updateShadow(g, dt) {
+  const catX = g.cat.cx - g.scroll, catY = g.cat.y + g.cat.h / 2 - g.cam.y;
+  if (!g.smok) g.smok = { x: -90, y: 220, run: 0, hiss: 0, next: 0.8, fuj: 0, kich: false, a: 0 };
+  const s = g.smok, meta = g.litterT > 0 || g.state === 'grow' || g.state === 'result';
+  if (meta && g.poofT <= 0) { if (!s.fuj) { Sfx.sneeze(); s.hiss = 0; } s.fuj += dt; if (!s.kich && s.fuj > 0.42) { s.kich = true; shake(4); } }
+  const nx = s.fuj ? (s.kich ? -190 : Math.max(120, Math.min(210, catX - 110))) : Math.max(46, Math.min(200, catX - 125));
+  s.x += (nx - s.x) * Math.min(1, dt * (s.kich ? 1.5 : 2.6));
+  s.y += (Math.max(120, Math.min(250, catY - 6)) - s.y) * Math.min(1, dt * 2);
+  s.run += dt; s.a = Math.min(1, s.a + dt * 2); s.gap = catX - s.x;
+  if (g.state === 'play' && !s.fuj && g.poofT <= 0) {
+    if (s.hiss > 0) s.hiss -= dt;
+    else if ((s.next -= dt) <= 0) { s.hiss = SHADOW_HISS; s.next = catX < 200 ? 1.8 : 4.4; Sfx.hiss(); shake(catX < 200 ? 2.5 : 1.4); }
+  }
+}
+let darkPuffImg = null;
+function darkPuff() {
+  if (darkPuffImg) return darkPuffImg;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const c = cv.getContext('2d'), g = c.createRadialGradient(64, 64, 4, 64, 64, 63);
+  g.addColorStop(0, 'rgba(12,8,34,0.95)'); g.addColorStop(0.6, 'rgba(20,12,52,0.7)'); g.addColorStop(1, 'rgba(40,20,90,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  return (darkPuffImg = cv);
+}
+function drawShadow(ctx, t) {
+  const s = G.smok; if (!s) return;
+  const puff = darkPuff(), away = s.kich ? Math.min(1, (s.fuj - 0.42) / 1.4) : 0;
+  ctx.save();
+  if (away < 1) {                                               // mrok przy lewym brzegu: tu łapie
+    const g = ctx.createLinearGradient(0, 0, 120, 0); g.addColorStop(0, `rgba(8,5,26,${0.95 * (1 - away)})`); g.addColorStop(1, 'rgba(16,8,48,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 120, VIEW_H);
+    for (let i = 0; i < 22; i++) {
+      const p = (t * (0.3 + hash(i) * 0.3) + hash(i + 5)) % 1, r = 26 + hash(i + 2) * 30, x = -14 + hash(i + 7) * 34 + p * 34, y = hash(i + 11) * VIEW_H - p * 22;
+      ctx.globalAlpha = (1 - away) * Math.sin(p * Math.PI) * 0.85; ctx.drawImage(puff, x - r, y - r, r * 2, r * 2);
+    }
+  }
+  const bob = Math.sin(s.run * 11) * 4, x = s.x, y = s.y + bob, hiss = s.hiss > 0 ? Math.min(1, (SHADOW_HISS - s.hiss) / 0.15, s.hiss / 0.2) : 0, sneeze = s.fuj > 0 && !s.kich ? 1 : 0;
+  const A = s.a * (1 - away);
+  ctx.globalAlpha = A;
+  for (let i = 0; i < 26; i++) {                                // tułów z dymu ciągnie się w lewo
+    const q = i / 26, r = 34 + hash(i) * 22, bx = x - 24 - q * 170 + Math.sin(t * 3 + i) * 6, by = y + 18 + Math.sin(t * 5 - i * 0.5) * 9 * q + (hash(i + 4) - 0.5) * 46;
+    ctx.globalAlpha = A * (1 - q * 0.55); ctx.drawImage(puff, bx - r, by - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = A;
+  const RIM = '#8f6cf0', ink = '#0d0824';
+  ctx.lineJoin = ctx.lineCap = 'round';
+  for (const [o, dy] of [[0, 6], [Math.PI, 0]]) {               // łapy z pazurami w biegu
+    const k = Math.sin(s.run * 11 + o), fx = x + 26 + k * 26, fy = y + 62 - Math.max(0, k) * 14 + dy;
+    ctx.strokeStyle = RIM; ctx.lineWidth = 23; ctx.beginPath(); ctx.moveTo(x - 26, y + 30); ctx.quadraticCurveTo(x + 2, y + 56, fx, fy); ctx.stroke();
+    ctx.strokeStyle = ink; ctx.lineWidth = 20; ctx.beginPath(); ctx.moveTo(x - 26, y + 30); ctx.quadraticCurveTo(x + 2, y + 56, fx, fy); ctx.stroke();
+    ctx.strokeStyle = '#e8dcff'; ctx.lineWidth = 2; for (const c of [-5, 1, 7]) { ctx.beginPath(); ctx.moveTo(fx + 7, fy + c); ctx.quadraticCurveTo(fx + 15, fy + c, fx + 17, fy + c + 5); ctx.stroke(); }
+  }
+  // głowa zwrócona do gracza: okrągła, z dużymi uszami, puszystymi policzkami i czerwonymi oczami
+  const ear = hiss * 0.55 + sneeze * 0.4, H = 46;
+  ctx.fillStyle = ink; ctx.strokeStyle = RIM; ctx.lineWidth = 2;
+  for (const q of [-1, 1]) {
+    ctx.save(); ctx.translate(x + q * 27, y - 27); ctx.scale(q, 1); ctx.rotate(0.22 + ear);
+    ctx.beginPath(); ctx.moveTo(-17, 14); ctx.quadraticCurveTo(-8, -22, 6, -38); ctx.quadraticCurveTo(18, -16, 19, 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#4a2a78'; ctx.beginPath(); ctx.moveTo(-6, 6); ctx.quadraticCurveTo(-1, -14, 6, -26); ctx.quadraticCurveTo(12, -10, 12, 8); ctx.closePath(); ctx.fill(); ctx.fillStyle = ink; ctx.restore();
+  }
+  ctx.beginPath();
+  for (let i = 0; i <= 40; i++) {                               // futro: ząbki tylko na policzkach
+    const a = -Math.PI / 2 + i / 40 * Math.PI * 2, bok = Math.max(0, Math.sin(a) + 0.35) * Math.abs(Math.cos(a)), r = H * (1 + (i % 2 ? 0.2 : 0) * bok);
+    ctx.lineTo(x + Math.cos(a) * r * 1.12, y + Math.sin(a) * r * 0.86);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  for (let i = 0; i < 18; i++) {                                // połknięte gwiazdy
+    ctx.fillStyle = `rgba(215,205,255,${0.35 + 0.35 * Math.sin(t * 3 + i * 2)})`; ctx.fillRect(x - 150 + hash(i + 30) * 180, y - 30 + hash(i + 60) * 74, 1.8, 1.8);
+  }
+  for (const q of [-1, 1]) {
+    const ex = x + q * 20 + 3, ey = y - 5;
+    glow(ctx, ex, ey, 27, '255,30,45', 0.7);
+    ctx.save(); ctx.translate(ex, ey); ctx.scale(q, 1); ctx.rotate(-0.28);
+    if (sneeze || s.kich) { ctx.strokeStyle = '#ff5a5a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-10, -3); ctx.quadraticCurveTo(0, 7, 10, -3); ctx.stroke(); }
+    else {
+      ctx.fillStyle = '#ff2b38'; ctx.beginPath(); ctx.moveTo(-12, 1); ctx.quadraticCurveTo(-2, -12, 12, -3); ctx.quadraticCurveTo(6, 11, -12, 1); ctx.fill();
+      ctx.fillStyle = '#ff9a6a'; ctx.beginPath(); ctx.ellipse(1, 1, 5, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.rotate(0.28); ctx.fillStyle = '#1a0006'; ctx.beginPath(); ctx.ellipse(1, 0, 2, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.fillStyle = '#e07ab0'; ctx.beginPath(); ctx.moveTo(x - 3, y + 11); ctx.lineTo(x + 9, y + 11); ctx.lineTo(x + 3, y + 17); ctx.fill();      // nos
+  if (hiss > 0) {
+    ctx.fillStyle = '#8a1238'; ctx.beginPath(); ctx.moveTo(x - 15, y + 20); ctx.quadraticCurveTo(x + 3, y + 14, x + 21, y + 20); ctx.quadraticCurveTo(x + 3, y + 22 + 24 * hiss, x - 15, y + 20); ctx.fill();
+    ctx.fillStyle = '#fff'; for (const q of [-8, 14]) { ctx.beginPath(); ctx.moveTo(x + q - 3.5, y + 18); ctx.lineTo(x + q + 3.5, y + 18); ctx.lineTo(x + q, y + 18 + 11 * hiss); ctx.fill(); }
+  } else { ctx.strokeStyle = '#b79aff'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x - 10, y + 21); ctx.quadraticCurveTo(x - 3, y + 27, x + 3, y + 18); ctx.quadraticCurveTo(x + 9, y + 27, x + 16, y + 21); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(225,210,255,0.75)'; ctx.lineWidth = 1.1;
+  for (const q of [-1, 1]) for (const v of [-5, 1, 7]) { ctx.beginPath(); ctx.moveTo(x + 3 + q * 20, y + 15 + v * 0.4); ctx.quadraticCurveTo(x + 3 + q * 44, y + 11 + v, x + 3 + q * 66, y + 12 + v * 2.2); ctx.stroke(); }
+  if (s.kich && s.fuj < 1.3) for (let i = 0; i < 26; i++) {     // „apsik!”: uwolnione gwiazdki
+    const p = (s.fuj - 0.42) / 0.9, a = (hash(i) - 0.5) * 1.6; ctx.globalAlpha = Math.max(0, 1 - p); ctx.fillStyle = i % 2 ? '#ffe98a' : '#d8ccff';
+    ctx.fillRect(170 + Math.cos(a) * p * 210 * (0.5 + hash(i + 3)), s.y + Math.sin(a) * p * 170, 3.5, 3.5);
+  }
+  ctx.restore();
+  if (s.fuj > 0.2 && G.state !== 'result') text(ctx, 'A-a-apsik!', 150, s.y - 74 - Math.sin(t * 3) * 3, 17, '#dccfff');
+}
+
 // Co goni kotka: pole `goni` w levels.js (domyślnie zielona chmura).
-function drawChaser(ctx, t, L) { ({ lawina: drawAvalanche, smok: drawDragon, sniezyca: drawBlizzard }[L.goni] || drawChaseCloud)(ctx, t); }
+function drawChaser(ctx, t, L) { ({ lawina: drawAvalanche, smok: drawDragon, sniezyca: drawBlizzard, cien: drawShadow }[L.goni] || drawChaseCloud)(ctx, t); }
 
 function drawEscapeHUD(ctx, g) {
   const x0 = 120, w = 400, goal = g.goldLitter.x;
@@ -296,7 +406,7 @@ function drawEscapeHUD(ctx, g) {
   ctx.fillStyle = 'rgba(255,255,255,0.18)'; roundRect(ctx, x0, 21, w, 6, 3);
   const k = Math.max(0, Math.min(1, g.cat.cx / goal)), q = Math.max(0, Math.min(1, g.scroll / goal));
   ctx.fillStyle = '#ffe36b'; roundRect(ctx, x0, 21, Math.max(6, w * k), 6, 3);
-  ctx.fillStyle = { lawina: '#8fb6ff', smok: '#4fb4ff', sniezyca: '#e4f2ff' }[LEVELS[g.levelIndex].goni] || '#9fd23c'; roundRect(ctx, x0, 21, Math.max(6, w * q), 6, 3);
+  ctx.fillStyle = { lawina: '#8fb6ff', smok: '#4fb4ff', sniezyca: '#e4f2ff', cien: '#a884ff' }[LEVELS[g.levelIndex].goni] || '#9fd23c'; roundRect(ctx, x0, 21, Math.max(6, w * q), 6, 3);
   const img = Assets.get('cat_' + g.cat.def.id);
   if (img) ctx.drawImage(img, 256, 0, 256, 256, x0 + w * k - 14, 7, 28, 28);
   const lit = g.goldLitter.backImg;

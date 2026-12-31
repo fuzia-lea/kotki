@@ -53,6 +53,15 @@ const THEMES = [
     ground: '#4a3358', groundDark: '#33223f', top: '#d8702a', topLight: '#ffb04a' },
   { kind: 'clouds', sky: ['#0a1440', '#3a4aa8'], far: '#26358a', near: '#4a5ab0', particle: '#e8f4ff', ciemno: 0.6,
     ground: '#22388c', groundDark: '#162560', top: '#8aa8e8', topLight: '#e0ecff' },
+  // sekcja Kraina Zachodzącego Słońca, poziomy 2–5: Huśtawki o Zmierzchu, Deszcz Gwiazd, Słońce i Księżyc, Ucieczka przed Nocą
+  { kind: 'sunset', sky: ['#b0489c', '#ffb070'], far: '#8a3f98', near: '#4a2358', particle: '#ffe0a0', ciemno: 0.3,
+    ground: '#4a2f4c', groundDark: '#332038', top: '#b89a90', topLight: '#ffd8b0' },
+  { kind: 'sunset', sky: ['#0a5a8a', '#a0ecc0'], far: '#2f7a98', near: '#16465e', particle: '#fff6b8', ciemno: 0.35,
+    ground: '#3a3a5c', groundDark: '#272845', top: '#2f9a6a', topLight: '#8ae89a' },
+  { kind: 'sunset', sky: ['#c86a30', '#ffc860'], far: '#a0603a', near: '#5a3428', particle: '#fff0b0',
+    ground: '#473a44', groundDark: '#312833', top: '#5a9a6a', topLight: '#d8e07a' },
+  { kind: 'sunset', sky: ['#08124a', '#4a50c8'], far: '#262c8a', near: '#141860', particle: '#d8e0ff', ciemno: 0.6,
+    ground: '#2a2a6c', groundDark: '#1c1c4e', top: '#1f8a9a', topLight: '#5fe0e0' },
 ];
 
 function hash(i) {

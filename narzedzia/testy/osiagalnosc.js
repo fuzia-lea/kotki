@@ -1,6 +1,6 @@
 // Czy wszystko da się zebrać? Przeszukuje krainę prawdziwą fizyką gry, kotem BEZ umiejętności
 // (umiejętności tylko dodają możliwości, więc wynik dotyczy każdego kota). Stworki są pomijane.
-// node narzedzia/testy/osiagalnosc.js [numer poziomu 1..21]   – bez numeru: wszystkie poziomy, odcinkami, równolegle
+// node narzedzia/testy/osiagalnosc.js [numer poziomu 1..25]   – bez numeru: wszystkie poziomy, odcinkami, równolegle
 const only = +process.argv[2];
 if (!only) {
   const { spawn } = require('child_process');
@@ -10,32 +10,33 @@ if (!only) {
     .flatMap(a => {                                            // odcinek ucieczki z liśćmi lub migoczącymi kryształami: w czterech chwilach cyklu
       const runes = l.map.flatMap(r => [...r].flatMap((ch, c) => ch === 'R' ? [c] : [])).sort((p, q) => p - q);
       const from = a[1] > 1 ? runes[a[1] - 2] : 0, to = runes[a[1] - 1] ?? 1e9;
-      const live = l.escape && [...l.leaves, ...l.blinks, ...l.wheels].find(d => d.c >= from && d.c < to);
+      const live = l.escape && [...l.leaves, ...l.blinks, ...l.wheels, ...l.swings, ...l.stars].find(d => d.c >= from && d.c < to);
       return live ? [0, 0.25, 0.5, 0.75].map(f => [...a, f * live.czas]) : [a];
     }));
   const n = Math.max(2, Math.min(8, require('os').cpus().length >> 1));
   const next = () => { const a = jobs.shift(); if (a) spawn(process.execPath, [__filename, ...a], { stdio: 'inherit' }).on('exit', c => { if (c) process.exitCode = 1; next(); }); };
   for (let k = 0; k < n; k++) next();
 } else {
-  const { G, Input, CATS, loadLevel, overlap, STEP, Crumble, Mover, Log, Leaf, Blink, FlyBook, Cog, Puff, Balloon } = require('./atrapa.js');
+  const { G, Input, CATS, loadLevel, overlap, STEP, Crumble, Mover, Log, Leaf, Blink, FlyBook, Cog, Puff, Balloon, Swing, FallStar } = require('./atrapa.js');
   const li = only - 1;
   G.catIndex = 0; loadLevel(li);
   const L = G.level, c = G.cat, T = 32;
   c.def = { ...c.def, ability: null };
   c.animate = () => {};
   // liście, jak płyty, zależą tylko od czasu; kłody w każdej próbie startują wynurzone (toną w trakcie skoku)
-  const moves = p => p instanceof Mover || p instanceof Leaf || p instanceof Blink || p instanceof Cog;
+  const moves = p => p instanceof Mover || p instanceof Leaf || p instanceof Blink || p instanceof Cog || p instanceof Swing || p instanceof FallStar;
   const allMovers = L.platforms.filter(moves), still = L.platforms.filter(p => !moves(p));
   const logs = L.platforms.filter(p => p instanceof Log);
   // bramy i książki pamiętają, co zrobił kot – ich stan jest częścią węzła (snap/restore), a w kluczu tylko te w pobliżu
   const books = L.platforms.filter(p => p instanceof FlyBook), gates = L.gates, bows = L.rainbows, puffs = L.platforms.filter(p => p instanceof Puff);
-  const snap = () => [...gates.map(g => g.open), ...books.flatMap(b => [b.q, b.idle]), ...books.flatMap(b => [b.hold || 0, b.gone || 0]), ...bows.map(b => b.on)];
+  const snap = () => [...gates.map(g => g.open), ...books.flatMap(b => [b.q, b.idle]), ...books.flatMap(b => [b.hold || 0, b.gone || 0]), ...bows.map(b => b.on), L.night ? 1 : 0];
   const restore = s => {
+    L.night = !!(s && s[s.length - 1]); for (const o of L.orbs) o.armed = !overlap(c, o);
     gates.forEach((g, i) => { g.open = s ? s[i] : 0; g.pressed = null; });
     books.forEach((b, i) => { const k = gates.length + i * 2; b.reset(); if (s) { b.q = s[k]; b.idle = s[k + 1]; } b.x = b.x0; b.ridden = 0; const d = b.idle; b.update(0); b.idle = d; b.dx = 0; b.prevY = b.y; if (s && b instanceof Balloon) { b.hold = s[gates.length + books.length * 2 + i * 2]; b.gone = s[gates.length + books.length * 2 + i * 2 + 1]; } });
     bows.forEach((b, i) => { b.on = s ? s[gates.length + books.length * 4 + i] : 0; b.touch = null; });
   };
-  const mem = n => !n.s ? '' : gates.map((g, i) => Math.abs(n.x - g.x) < 500 ? Math.ceil(n.s[i] * 2) : 0).join('') + ':' + books.map((b, i) => Math.abs(n.x - b.x0 - b.mx / 2) < Math.abs(b.mx) / 2 + 150 ? Math.round(n.s[gates.length + i * 2] * 6) + (n.s[gates.length + books.length * 2 + i * 2 + 1] ? 'p' + Math.ceil(n.s[gates.length + books.length * 2 + i * 2 + 1] * 2) : '') : 0).join('') + ':' + bows.map((b, i) => n.x > b.x - 200 && n.x < b.x + b.w + 100 ? Math.ceil(n.s[gates.length + books.length * 4 + i] * 2) : 0).join('');
+  const mem = n => !n.s ? '' : gates.map((g, i) => Math.abs(n.x - g.x) < 500 ? Math.ceil(n.s[i] * 2) : 0).join('') + ':' + books.map((b, i) => Math.abs(n.x - b.x0 - b.mx / 2) < Math.abs(b.mx) / 2 + 150 ? Math.round(n.s[gates.length + i * 2] * 6) + (n.s[gates.length + books.length * 2 + i * 2 + 1] ? 'p' + Math.ceil(n.s[gates.length + books.length * 2 + i * 2 + 1] * 2) : '') : 0).join('') + ':' + bows.map((b, i) => n.x > b.x - 200 && n.x < b.x + b.w + 100 ? Math.ceil(n.s[gates.length + books.length * 4 + i] * 2) : 0).join('') + (n.s[n.s.length - 1] ? 'n' : '');
   let movers = [];
   const crumbles = L.platforms.filter(p => p instanceof Crumble);
   const targets = [...G.treats.filter(t => !t.rotten).map(o => ({ o, s: 'T' })), ...G.golds.map(o => ({ o, s: 'Z' + (o.n + 1) }))];
@@ -64,7 +65,7 @@ if (!only) {
   let far = 0; const done = [];
   pts.forEach((sp0, pi) => {
   if (odc && pi !== odc - 1) return;
-  const t1 = Date.now();
+  const s1 = sims;                                             // limit prób, nie czasu: wynik nie zależy od szybkości komputera
   const next = pts[pi + 1], end = next ? next.x : L.pxW;
   const mine = targets.filter(q => q.o.x >= (pi ? sp0.x : 0) && q.o.x < end);
   let reached = !next;
@@ -77,7 +78,7 @@ if (!only) {
   for (let b = 0; b < Q.length; b++) for (let qi = 0; Q[b] && qi < Q[b].length; qi++) {
     const n = Q[b][qi], k = key(n);
     if (seen.has(k)) continue; seen.add(k);
-    if ((reached && mine.every(q => q.at !== undefined)) || Date.now() - t1 > 50000) { b = Q.length; break; }
+    if ((reached && mine.every(q => q.at !== undefined)) || sims - s1 > 600000) { b = Q.length; break; }
     for (const a of movers.length || books.length ? [...acts, wait] : acts) {
       c.x = n.x; c.y = n.y; c.vx = n.vx; c.vy = 0; c.onGround = true; c.ride = null; c.jumpBuf = 0; c.coyote = 0.1; c.launched = c.bouncy = false;
       setPlatforms(n.t); restore(n.s); sims++;
@@ -91,8 +92,9 @@ if (!only) {
         c.update(STEP, L); Input.pressed.jump = false; t += STEP;
         for (const g of gates) g.update(STEP, STEP, c);
         for (const b of bows) b.ring(c, STEP);
+        for (const o of L.orbs) o.touch(c, L, STEP);
         for (const sp of G.springs) if (c.vy > 0 && c.prevBottom <= sp.y + 8 && overlap(c, sp)) sp.launch(c);
-        if (c.y > L.pxH || L.hazards.some(h => overlap(c.hurt, h))) { dead = true; break; }
+        if (c.y > L.pxH || L.hazards.some(h => overlap(c.hurt, h)) || movers.some(m => m.falling && overlap(c.hurt, m.hit))) { dead = true; break; }
         if (escape && c.cx < front[Math.min(front.length - 1, Math.floor((n.t + t) * 10))] + 14) { dead = true; break; }
         if (i % 3 === 0) for (const q of targets) if (q.at === undefined && overlap(c, q.o)) q.at = n.t + t;
         if (!a.run && c.onGround) break;
@@ -101,7 +103,7 @@ if (!only) {
       far = Math.max(far, c.cx / T);
       if (next && c.cx >= next.x - 6 && !reached) { reached = true; done[pi] = n.t + t; }
       if (c.cx > end + 260 || c.cx < sp0.x - 420) continue;
-      const m = { x: c.x, y: c.y, vx: c.vx, t: n.t + t, s: gates.length || books.length || bows.length ? snap() : undefined };
+      const m = { x: c.x, y: c.y, vx: c.vx, t: n.t + t, s: gates.length || books.length || bows.length || L.orbs.length ? snap() : undefined };
       if (!seen.has(key(m))) { const at = Math.floor(m.t * 10); while (Q.length <= at) Q.push([]); Q[at].push(m); }
     }
   }

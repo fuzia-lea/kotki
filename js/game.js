@@ -254,7 +254,7 @@ function drawPieces(ctx) {
   }
 }
 
-const DUST_COLORS = ['#cdb48c', '#b7a6e6', '#d4c3bb', '#ffffff', '#d8c8a8', '#a9d8c0', '#e8c878', '#d9b0e6', '#9adcec', '#e8f8ff', '#cfa0f0', '#ffcf7a', '#d86a90', '#d8e08a', '#e0d8a0', '#ecd08a', '#b8d08a', '#d8f0b8', '#e4f0b0', '#ffd0a0', '#f0f6ff'];
+const DUST_COLORS = ['#cdb48c', '#b7a6e6', '#d4c3bb', '#ffffff', '#d8c8a8', '#a9d8c0', '#e8c878', '#d9b0e6', '#9adcec', '#e8f8ff', '#cfa0f0', '#ffcf7a', '#d86a90', '#d8e08a', '#e0d8a0', '#ecd08a', '#b8d08a', '#d8f0b8', '#e4f0b0', '#ffd0a0', '#f0f6ff', '#ffc8b0', '#a8e8b8', '#e0d8a0', '#a0e8e8'];
 
 function burst(x, y, color, n = 12, speed = 120) {
   for (let i = 0; i < n; i++) {
@@ -294,6 +294,8 @@ function respawn() {
   for (const st of G.level.stalactites) st.reset();
   for (const g of G.level.gates) g.reset();
   for (const p of G.level.platforms) if (p instanceof FlyBook || p instanceof Puff || p instanceof Rainbow) p.reset();
+  G.level.night = false;                    // po wpadce zawsze wraca dzień
+  for (const o of G.level.orbs) o.armed = true;
   c.timeCd = 0;                             // po wpadce moc jest od razu gotowa
   if (LEVELS[G.levelIndex].escape) {      // ucieczka rusza od kamienia, z chwilą na oddech
     G.scroll = Math.max(0, c.cx - 230);
@@ -380,9 +382,12 @@ function updatePlay(dt) {
 
   for (const pl of level.platforms) {
     pl.update(wdt);
+    if (pl.landed) { pl.landed = false; if (Math.abs(pl.x - c.x) < 380) { Sfx.star2(); burst(pl.x + pl.w / 2, pl.y, '#ffe98a', 14, 130); } }   // gwiazda wylądowała
     if (pl.popped) { pl.popped = false; for (const col of ['#ff6a8e', '#ffd34a', '#4ab0ff', '#ffffff']) burst(pl.x + pl.w / 2, pl.y - 90, col, 8, 170); }   // balon pękł
   }
   for (const rb of level.rainbows) rb.ring(c, dt);
+  if (G.poofT <= 0) for (const o of level.orbs) if (o.touch(c, level, dt)) { Sfx.dusk(level.night); burst(o.x + 15, o.y + 15, level.night ? '#bcd0ff' : '#ffe08a', 24, 170); floatText(o.x + 15, o.y - 12, level.night ? 'Noc!' : 'Dzień!', level.night ? '#cfdcff' : '#ffe36b'); }
+  level.nightK += ((level.night ? 1 : 0) - level.nightK) * Math.min(1, dt * 5);
   for (const g of level.gates) g.update(wdt, dt, c);
   for (const st of level.stalactites) if (st.fall(wdt, level, c)) {
     Sfx.shatter(); shake(3);
@@ -552,6 +557,8 @@ function updatePlay(dt) {
 
   for (const st of level.stalactites) if (!stopped && st.falling && c.invuln <= 0 && overlap(c.hurt, st)) { fail('Bęc! Stalaktyt!'); return; }
 
+  for (const pl of level.platforms) if (!stopped && pl.falling && pl.hit && c.invuln <= 0 && overlap(c.hurt, pl.hit)) { fail('Bęc! Gwiazdka!'); return; }
+
   // stworki
   for (const e of G.enemies) {
     if (e.asleep || !overlap(c, e)) continue;
@@ -572,9 +579,9 @@ function updatePlay(dt) {
     G.rumbleT -= wdt;
     const goni = LEVELS[G.levelIndex].goni;
     if (G.rumbleT <= 0) {
-      if (goni === 'lawina') { Sfx.lawina(); shake(2.5); G.rumbleT = 1.1; } else if (goni === 'smok') G.rumbleT = 9; else if (goni === 'sniezyca') { Sfx.blizzard(); G.rumbleT = 1.7; } else { Sfx.rumble(); G.rumbleT = 2.6; }
+      if (goni === 'lawina') { Sfx.lawina(); shake(2.5); G.rumbleT = 1.1; } else if (goni === 'smok') G.rumbleT = 9; else if (goni === 'sniezyca') { Sfx.blizzard(); G.rumbleT = 1.7; } else if (goni === 'cien') G.rumbleT = 9; else { Sfx.rumble(); G.rumbleT = 2.6; }
     }
-    if (c.cx < G.scroll + 14) { fail({ lawina: 'Lawina cię dopadła!', smok: 'Smok cię dogonił!', sniezyca: 'Śnieżyca cię zasypała!' }[goni] || 'Dogoniła cię!'); return; }
+    if (c.cx < G.scroll + 14) { fail({ lawina: 'Lawina cię dopadła!', smok: 'Smok cię dogonił!', sniezyca: 'Śnieżyca cię zasypała!', cien: 'Cień cię dogonił!' }[goni] || 'Dogoniła cię!'); return; }
   }
 
   // sraczka
@@ -628,7 +635,7 @@ function updateEffects(dt) {
 
 function update(dt) {
   G.t += dt;
-  if (!timeStopped()) { if (G.state === 'play' && LEVELS[G.levelIndex].snieg && Math.floor(G.wt / FLASH_EVERY) !== Math.floor((G.wt + dt) / FLASH_EVERY)) Sfx.thunder(); G.wt += dt; if (LEVELS[G.levelIndex].goni === 'smok') updateDragon(G, dt); }
+  if (!timeStopped()) { if (G.state === 'play' && LEVELS[G.levelIndex].snieg && Math.floor(G.wt / FLASH_EVERY) !== Math.floor((G.wt + dt) / FLASH_EVERY)) Sfx.thunder(); G.wt += dt; if (LEVELS[G.levelIndex].goni === 'smok') updateDragon(G, dt); if (LEVELS[G.levelIndex].goni === 'cien') updateShadow(G, dt); }
   G.stateT += dt;
   G.iris = Math.min(1, G.iris + dt / 0.45);
   if (G.toasts.length && (G.toasts[0].t += dt) > 3.4) G.toasts.shift();
@@ -839,6 +846,7 @@ function renderWorld() {
   drawBackground(ctx, G.land, camX, camY, wt);
   const snieg = LEVELS[G.levelIndex].snieg;
   if (snieg) drawLightning(ctx, wt);
+  if (G.level.orbs.length) drawNight(ctx, G.level.nightK, wt, camX);
 
   ctx.save();
   ctx.translate(-camX, -camY);
@@ -846,7 +854,8 @@ function renderWorld() {
   drawTiles(ctx, G.level, camX, camY);
   drawIce(ctx, G.level, camX, wt);
   for (const g of G.level.gates) if (Math.abs(g.x - camX - VIEW_W / 2) < 900) g.draw(ctx, wt, G.level.index);
-  for (const pl of G.level.platforms) if (pl instanceof Cog ? Math.abs(pl.cx - camX - VIEW_W / 2) < 560 : onScreen(pl, camX)) pl.draw(ctx, wt);
+  for (const pl of G.level.platforms) if (pl instanceof Cog ? Math.abs(pl.cx - camX - VIEW_W / 2) < 560 : pl instanceof Swing ? Math.abs(pl.px - camX - VIEW_W / 2) < 560 : pl instanceof FallStar ? Math.abs(pl.x - camX - VIEW_W / 2) < 560 : onScreen(pl, camX)) pl.draw(ctx, wt);
+  for (const o of G.level.orbs) if (onScreen(o, camX)) o.draw(ctx, wt, G.level.night);
   for (const sp of G.springs) if (onScreen(sp, camX)) sp.draw(ctx, wt);
   for (const hz of G.level.hazards) drawHazard(ctx, hz, wt);
   for (const r of G.runes) r.draw(ctx, wt);
@@ -870,7 +879,8 @@ function renderWorld() {
 
   const c = G.cat;
   // czarna Fuzia na ciemnym tle: delikatna poświata, żeby było ją widać
-  if (c.def.id === 'fuzia' && THEMES[G.land].ciemno && G.poofT <= 0 && !G.wave) glow(ctx, c.cx, c.bottom - c.S * 0.45, c.S * 0.95, '205,190,255', THEMES[G.land].ciemno);
+  const mrok = Math.max(THEMES[G.land].ciemno || 0, G.level.nightK * 0.55);
+  if (c.def.id === 'fuzia' && mrok > 0.05 && G.poofT <= 0 && !G.wave) glow(ctx, c.cx, c.bottom - c.S * 0.45, c.S * 0.95, '205,190,255', mrok);
   for (const q of c.trail) {                       // smuga zrywu albo powidoki Fuzi
     ctx.globalAlpha = q.m ? q.life * 1.3 : q.life * 2;
     drawCat(ctx, c.def, q.x, q.y, c.S, q.f, q.pose || 'jump', c.anim, q.m || null);

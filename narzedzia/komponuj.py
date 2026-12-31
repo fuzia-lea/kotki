@@ -144,6 +144,21 @@ SONGS['chmury5'] = odmiana('chmury', tempo=414, key=62, scale='minor', harm=True
           ('A', 'glos:mel chorO staccato:ost taiko2 kontrabas:bas'), ('B', 'staccato:ost gitara:ost smyczki:mel fiddle:mel trabki:mel3 rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 kotly gliss'),
           ('B', 'staccato:ost gitara:ost smyczki:mel fiddle:mel whistle:mel+ trabki:mel3 rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 kotly dzwony:blask gliss', 2)])
 
+# Poziomy 2–5 Krainy Zachodzącego Słońca: ta sama melodia co 'zachod'.
+SONGS['zachod2'] = odmiana('zachod', tempo=234, key=57,      # Huśtawki o Zmierzchu: ciepło i kołysząco, lutnia, klarnet, wiolonczela
+    form=[('A', 'lutnia:arp klarnet:mel'), ('A', 'lutnia:arp klarnet:mel wiolonczela:kontra kontrabas:bas bodhran cieply:cicho'), ('B', 'harfa fiddle:mel altowki:mel- rogi:kontra pad kontrabas:bas bodhran taiko1 gliss'),
+          ('A', 'harfa fletnia:mel wiolonczela:kontra cieply:cicho'), ('B', 'lutnia:arp smyczki:mel klarnet:mel fiddle:mel3 rogi:kontra pad kontrabas:bas sub bodhran taiko2 gliss')])
+SONGS['zachod3'] = odmiana('zachod', tempo=258, key=64,      # Deszcz Gwiazd: iskrzące dzwoneczki, flet i głosy
+    form=[('A', 'celesta:mel krysztal:echo'), ('A', 'harfa flet:mel celesta:arp cieply:cicho kontrabas:bas'), ('B', 'harfa glos:mel smyczki:mel celesta:arp chorO pad kontrabas:bas sub taiko1 dzwonki:blask gliss'),
+          ('A', 'pozytywka:mel+ krysztal:echo cieply:cicho'), ('B', 'harfa smyczki:mel flet:mel celesta:mel+ rogi:kontra chor pad kontrabas:bas sub taiko2 dzwonki:blask dzwony:blask gliss')])
+SONGS['zachod4'] = odmiana('zachod', tempo=276, key=62,      # Słońce i Księżyc: na zmianę słoneczne skrzypce z klaskaniem i ciche, księżycowe dzwonki
+    form=[('A', 'dulcimer:arp fiddle:mel bodhran klaski kontrabas:bas'), ('A', 'harfa celesta:mel krysztal:echo cieply:cicho'), ('B', 'dulcimer:arp smyczki:mel fiddle:mel trabki:mel3 rogi:kontra kontrabas:bas taiko2 klaski gliss'),
+          ('A', 'harfa glos:mel celesta:arp chorO cieply:cicho'), ('B', 'dulcimer:arp smyczki:mel fiddle:mel celesta:mel+ rogi:kontra chor pad kontrabas:bas sub taiko2 klaski dzwonki:blask gliss')])
+SONGS['zachod5'] = odmiana('zachod', tempo=408, key=60,      # Ucieczka przed Nocą: Wielki Cień Kota, skradający się fagot, potem pełny pęd
+    form=[('A', 'pizz:mel fagot:mel- sub taiko1'), ('A', 'staccato:ost smyczki:mel fagot:mel- kontrabas:bas sub taiko3 werbel'), ('B', 'staccato:ost gitara:ost smyczki:mel trabki:mel3 chor puzony:akcent kontrabas:bas sub taiko3 rock2 gliss'),
+          ('A', 'glos:mel chorO staccato:ost taiko2 kontrabas:bas'), ('B', 'staccato:ost gitara:ost synteza:ost smyczki:mel fiddle:mel rogi:kontra chor puzony:akcent kontrabas:bas sub taiko3 rock2 werbel gliss'),
+          ('B', 'staccato:ost gitara:ost synteza:ost smyczki:mel fiddle:mel whistle:mel+ trabki:mel3 rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 kotly dzwony:blask gliss', 2)])
+
 
 class Song:
     def __init__(self, name):

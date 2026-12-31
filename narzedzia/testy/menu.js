@@ -30,6 +30,6 @@ press('down'); press('down'); press('confirm'); step(20); is('options', 'Opcje z
 press('up'); press('confirm'); step(60); is('card', 'poziom można zacząć od nowa'); press('confirm'); step(5);
 press('pause'); step(20); press('up'); press('confirm'); step(5); is('path', 'pauza → ścieżka krainy'); assert.equal(G.mapSel, 1); step(20);
 press('pause'); step(20); is('map', 'ze ścieżki na mapę');
-Save.data.unlocked = 20; for (const k of [1, 2, 3, 4]) { press('right'); assert.equal(G.landSel, k); } press('confirm'); step(60); is('card', 'kraina z jednym poziomem startuje od razu');
-press('confirm'); step(5); press('pause'); step(20); press('up'); press('confirm'); step(5); is('map', 'a z pauzy wraca się na mapę');
+Save.data.unlocked = 24; for (const k of [1, 2, 3, 4]) { press('right'); assert.equal(G.landSel, k); } press('confirm'); step(20); is('path', 'ścieżka ostatniej krainy'); press('confirm'); step(60); is('card', 'plansza ostatniej krainy');
+press('confirm'); step(5); press('pause'); step(20); press('up'); press('confirm'); step(5); is('path', 'z pauzy wraca się na ścieżkę'); step(20); press('pause'); step(20); is('map', 'a stamtąd na mapę');
 press('pause'); step(20); press('pause'); is('menu', 'Esc z mapy wraca do menu');

@@ -155,7 +155,13 @@ Zamek w Chmurach (ziemia z chmur, wieloryb tylko raz – usuwany z lustrzanej ko
   python narzedzia/tlo_krainy.py "assets/oryginaly/Baśniowe królestwo chmur o zachodzie słońca.png" --kraina 4 --trawa 796 --kafelek 60 --kamienie 846 --koniec 941 --lustro --chmury --usun-w-odbiciu "1012,135 1060,105 1200,98 1290,86 1380,76 1505,86 1522,118 1560,152 1645,146 1672,165 1650,258 1600,288 1520,258 1450,268 1440,300 1452,372 1395,378 1330,322 1250,312 1232,345 1200,358 1130,345 1120,300 1060,240 1008,198" --obloki "560,0,825,84:1190,190,-1.25 1190,0,1390,88:1060,130,0.8" --stonuj 0.65 0.8 --wnetrze b2ace8 0.8
   (--wnetrze: wnętrze ziemi w kolorze dołu chmur – bez widocznej granicy pod wierzchem)
 Kraina Zachodzącego Słońca (słońce tylko raz; ziemia rysowana osobnym skryptem):
-  python narzedzia/tlo_krainy.py "assets/oryginaly/kraina zachodzącego słońca.jpg" --kraina 5 --trawa 868 --kamienie 900 --koniec 940 --lustro --usun-w-odbiciu "830,602 830,548 900,538 980,538 1050,548 1050,602" --usun-poziomo
+  python narzedzia/tlo_krainy.py "wzory-krain/kraina zachodzącego słońca/kraina zachodzącego słońca.jpg" --kraina 5 --trawa 868 --kamienie 900 --koniec 940 --lustro --usun-w-odbiciu "830,602 830,548 900,538 980,538 1050,548 1050,602" --usun-poziomo
   python narzedzia/ziemia_sylwetka.py --kraina 5 --kolor 17143f --brzeg 2d2370 --poswiata 6fd8ff
   (drugie polecenie MUSI być po pierwszym – nadpisuje kafelki ziemi ciemną sylwetką ze świecącym brzegiem)
+Kraina Zachodzącego Słońca, poziomy 2–5 (zestawy 22–25; słońce tylko raz):
+  python narzedzia/tlo_krainy.py assets/oryginaly/zachod_hustawki.png --kraina 22 --trawa 418 --kamienie 438 --koniec 466 --lustro --obetnij 4 --fredzle-kolor --usun-w-odbiciu "440,257 440,225 460,206 487,203 514,208 536,228 536,252 510,257" --usun-poziomo
+  python narzedzia/ciepla_trawa.py assets/tile22_top.png
+  python narzedzia/tlo_krainy.py assets/oryginaly/zachod_gwiazdy.png --kraina 23 --trawa 418 --kamienie 441 --koniec 466 --lustro --obetnij 4 --fredzle-kolor
+  python narzedzia/tlo_krainy.py assets/oryginaly/zachod_slonce.png --kraina 24 --trawa 410 --kamienie 431 --koniec 466 --lustro --obetnij 4 --fredzle-kolor --usun-w-odbiciu "342,226 338,195 360,166 397,158 434,166 456,195 456,232 430,240 380,240" --usun-poziomo
+  python narzedzia/tlo_krainy.py assets/oryginaly/zachod_noc.png --kraina 25 --trawa 410 --kamienie 431 --koniec 466 --lustro --obetnij 4 --fredzle-kolor
 Dla innej krainy zmień --kraina i odczytaj wiersze z jej obrazka.

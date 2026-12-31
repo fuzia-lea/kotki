@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 function L(w, h = 14) {
   const g = Array.from({ length: h }, () => Array(w).fill('.'));
-  const movers = [], winds = [], logs = [], leaves = [], blinks = [], gates = [], books = [], wheels = [], puffs = [], rainbows = [], balloons = [];
+  const movers = [], winds = [], logs = [], leaves = [], blinks = [], gates = [], books = [], wheels = [], puffs = [], rainbows = [], balloons = [], swings = [], stars = [], dusks = [], orbs = [];
   const api = {
     // krusząca się platforma
     crumble(c0, c1, y) { for (let c = c0; c <= c1; c++) { if (g[h - y][c] !== '.') throw new Error(`zajete = c${c} y${y}`); g[h - y][c] = '='; } return api; },
@@ -40,6 +40,14 @@ function L(w, h = 14) {
     },
     // balon z koszem (2 pola): z kotkiem leci o dc kolumn i dy rzędów w górę w `czas` s, u celu po 1 s pęka
     balloon(c, y, dc, dy, czas) { balloons.push({ c, r: h - y, dc, dr: -dy, czas }); return api; },
+    // huśtawka: siedzisko w najniższym punkcie na wysokości y pod kolumną c, liny `len` pól, wychylenie amp (rad), pełny obieg `czas` s
+    swing(c, y, len, amp, czas, faza = 0) { swings.push({ c, r: h - y - len, len, amp, czas, faza }); return api; },
+    // spadająca gwiazda (2 pola): co `czas` s błysk, upadek i chwilowy stopień na wysokości y
+    star(c, y, faza = 0, czas = 4.4) { stars.push({ c, r: h - y, czas, faza }); return api; },
+    // platformy dnia (sun) i nocy (moon) oraz kula, która zamienia porę (orb)
+    sun(c, w, y) { dusks.push({ c, r: h - y, w, noc: 0 }); return api; },
+    moon(c, w, y) { dusks.push({ c, r: h - y, w, noc: 1 }); return api; },
+    orb(c, y) { if (g[h - 1 - y][c] !== '.') throw new Error(`kula c${c} y${y}`); orbs.push({ c, r: h - 1 - y }); return api; },
     // słup wiatru: kolumny c0..c1, od dołu mapy do rzędu yTop włącznie
     wind(c0, c1, yTop) { winds.push({ c: c0, r: h - 1 - yTop, w: c1 - c0 + 1, h: yTop + 1 }); return api; },
     ground(c0, c1, y) { for (let c = c0; c <= c1; c++) for (let r = h - y; r < h; r++) g[r][c] = '#'; return api; },
@@ -47,7 +55,7 @@ function L(w, h = 14) {
     ceil(c0, c1, rows) { for (let c = c0; c <= c1; c++) for (let r = 0; r < rows; r++) g[r][c] = '#'; return api; },
     at(ch, c, y) { if (g[h - 1 - y][c] !== '.') throw new Error(`zajete ${ch} c${c} y${y}`); g[h - 1 - y][c] = ch; return api; },
     row(ch, c0, c1, y) { for (let c = c0; c <= c1; c++) api.at(ch, c, y); return api; },
-    out() { return { map: g.map(r => r.join('')), movers, winds, logs, leaves, blinks, gates, books, wheels, puffs, rainbows, balloons }; },
+    out() { return { map: g.map(r => r.join('')), movers, winds, logs, leaves, blinks, gates, books, wheels, puffs, rainbows, balloons, swings, stars, dusks, orbs }; },
   };
   return api;
 }
@@ -373,10 +381,66 @@ levels.push(L(116)
   .at('M', 110, 3).at('T', 112, 3).at('T', 114, 3)
   .out());
 
-// Sekcje (krainy). Docelowo każda ma 4 poziomy i ucieczkę; na razie pełny jest Las.
+// Zachód 2. Huśtawki o Zmierzchu
+levels.push(L(114)
+  .ground(0, 13, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).at('M', 10, 3).swing(17, 4, 5, 0.6, 3.2).at('T', 17, 6)
+  .ground(22, 36, 3).at('R', 23, 3).at('T', 26, 3).at('X', 28, 3).at('W', 30, 5).at('K', 32, 3).at('T', 34, 3)
+  .plat(27, 30, 7).at('T', 28, 7).swing(34, 8, 4, 0.6, 3.2).plat(38, 40, 11).at('Z', 39, 11)
+  .swing(40, 4, 5, 0.6, 3.2).at('T', 40, 6).swing(47, 5, 5, 0.6, 3.2, 0.5).at('T', 47, 7)
+  .ground(51, 64, 4).at('R', 52, 4).row('^', 55, 56, 4).at('T', 55, 7).at('T', 59, 4).at('X', 61, 4).at('M', 62, 4).at('K', 64, 4)
+  .plat(58, 61, 8).at('T', 59, 8)
+  .swing(68, 5, 5, 0.6, 3.2).at('T', 68, 7).plat(72, 74, 9).at('Z', 73, 9)
+  .ground(73, 87, 4).at('R', 74, 4).at('T', 76, 4).row('^', 79, 80, 4).at('T', 79, 7).at('X', 82, 4).at('K', 84, 4).at('T', 86, 4).at('M', 87, 4)
+  .swing(91, 5, 6, 0.55, 3.2).at('T', 91, 7).swing(98, 5, 5, 0.6, 3.2, 0.5).at('T', 98, 7)
+  .ground(102, 113, 3).at('R', 103, 3).at('T', 105, 3).at('T', 108, 3).at('T', 111, 3).plat(105, 107, 7).plat(110, 112, 11).at('Z', 111, 11)
+  .out());
+
+// Zachód 3. Deszcz Gwiazd
+levels.push(L(114)
+  .ground(0, 13, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).at('M', 10, 3)
+  .star(16, 4, 0).at('T', 16, 6).star(20, 5, 0.8).at('T', 21, 7)
+  .ground(25, 37, 3).at('R', 26, 3).at('T', 29, 3).at('X', 31, 3).at('K', 34, 3).at('T', 36, 3).star(28, 4, 0.5)
+  .plat(29, 31, 7).at('T', 30, 7).star(33, 9, 0.2).plat(37, 39, 12).at('Z', 38, 12)
+  .star(39, 4, 0).at('T', 40, 6).star(44, 5, 0.8).at('T', 45, 7).star(49, 6, 0.6).at('T', 50, 8)
+  .ground(54, 67, 5).at('R', 55, 5).row('^', 58, 59, 5).at('T', 58, 8).at('T', 61, 5).at('X', 63, 5).at('K', 65, 5).at('T', 67, 5).star(61, 6, 0.4)
+  .plat(62, 64, 9).at('T', 63, 9)
+  .star(70, 6, 0).at('T', 70, 8).star(74, 5, 0.8).at('T', 75, 7).star(73, 10, 0.4).plat(78, 80, 12).at('Z', 79, 12)
+  .ground(79, 92, 4).at('R', 80, 4).at('T', 82, 4).star(84, 5, 0.5).at('X', 86, 4).at('W', 87, 7).at('K', 88, 4).at('T', 90, 4).at('M', 91, 4)
+  .star(95, 5, 0).at('T', 95, 7).star(99, 5, 0.8).at('T', 100, 7)
+  .ground(104, 113, 3).at('R', 105, 3).at('T', 107, 3).at('T', 109, 3).at('T', 112, 3).plat(106, 108, 7).plat(111, 113, 11).at('Z', 112, 11)
+  .out());
+
+// Zachód 4. Słońce i Księżyc – kula zamienia dzień w noc, a platformy pojawiają się i znikają
+levels.push(L(120)
+  .ground(0, 12, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).orb(10, 6).moon(14, 3, 4).at('T', 15, 5).moon(19, 3, 5).at('T', 20, 6)
+  .ground(24, 36, 4).at('R', 25, 4).orb(27, 7).at('M', 32, 4).at('T', 29, 4).at('X', 30, 4).at('K', 33, 4).at('T', 35, 4)
+  .moon(29, 3, 8).at('T', 30, 8).moon(33, 3, 11).at('Z', 34, 11)
+  .sun(38, 3, 4).at('T', 39, 5).orb(43, 8).moon(45, 3, 5).at('T', 46, 6)
+  .ground(50, 63, 4).at('R', 51, 4).row('^', 54, 55, 4).at('T', 54, 7).at('T', 58, 4).at('X', 59, 4).at('K', 61, 4).orb(63, 7)
+  .sun(57, 3, 8).at('T', 58, 8).plat(61, 63, 12).at('Z', 62, 12)
+  .moon(66, 3, 5).at('T', 67, 6).orb(70, 8).sun(72, 3, 5).at('T', 73, 6).orb(76, 8).moon(78, 3, 5).at('T', 79, 6)
+  .ground(83, 97, 4).at('R', 84, 4).at('T', 86, 4).orb(88, 7).at('T', 90, 4).at('X', 91, 4).at('K', 93, 4).at('T', 95, 4).at('M', 96, 4)
+  .sun(90, 3, 8).at('T', 91, 8)
+  .sun(99, 3, 5).at('T', 100, 6).orb(103, 8).moon(105, 3, 5).at('T', 106, 6)
+  .ground(110, 119, 3).at('R', 111, 3).at('T', 113, 3).at('T', 115, 3).at('T', 118, 3).plat(112, 114, 7).orb(112, 10).moon(116, 3, 11).at('Z', 117, 11)
+  .out());
+
+// Zachód 5. Ucieczka przed Nocą – goni Wielki Cień Kota
+levels.push(L(152)
+  .ground(0, 18, 3).at('P', 5, 3).at('T', 8, 3).at('T', 11, 3).at('T', 14, 3).swing(22, 4, 5, 0.35, 2.4).at('T', 22, 6)
+  .ground(26, 40, 3).at('T', 28, 3).row('^', 31, 31, 3).at('T', 31, 6).at('M', 35, 3).at('T', 38, 3).star(42, 4, 0.4).at('T', 43, 6)
+  .ground(46, 58, 3).at('R', 47, 3).at('T', 49, 3).at('T', 53, 3).star(53, 4, 0.1).orb(57, 6)
+  .moon(60, 4, 4).at('T', 61, 5).moon(66, 4, 5).at('T', 67, 6)
+  .ground(72, 86, 4).at('R', 73, 4).at('T', 75, 4).row('^', 78, 79, 4).at('T', 78, 7).at('T', 83, 4)
+  .swing(90, 5, 5, 0.35, 2.4).at('T', 90, 7).swing(96, 5, 5, 0.35, 2.4, 0.5).at('T', 96, 7)
+  .ground(100, 112, 4).at('R', 101, 4).at('T', 103, 4).at('M', 106, 4).at('T', 109, 4).orb(110, 7).sun(114, 4, 4).at('T', 115, 5)
+  .ground(119, 151, 3).at('R', 120, 3).at('T', 123, 3).star(126, 4, 0).at('T', 129, 3).row('^', 133, 133, 3).at('T', 133, 6).at('T', 137, 3).at('T', 139, 3).at('G', 144, 3)
+  .out());
+
+// Sekcje (krainy). Każda ma 4 poziomy i ucieczkę.
 const SECTIONS = ['Zaczarowany Las', 'Kryształowe Jaskinie', 'Ruiny Zamku', 'Zamek w Chmurach', 'Kraina Zachodzącego Słońca'];
 const ID = ['las', 'jaskinie', 'ruiny', 'chmury', 'zachod'];
-// Opisy poziomów. goni = co ściga w ucieczce ('lawina', 'smok', 'sniezyca'; bez pola: zielona chmura); sekcja = numer krainy (od 0; wielkość kota), land = zestaw grafiki (bgN, tileN; od 0);
+// Opisy poziomów. goni = co ściga w ucieczce ('lawina', 'smok', 'sniezyca', 'cien'; bez pola: zielona chmura); sekcja = numer krainy (od 0; wielkość kota), land = zestaw grafiki (bgN, tileN; od 0);
 // poscig = prędkość chmury [początek, przyrost] jako część prędkości kota; hints = podpowiedzi pokazywane od kolumny c.
 // W podpowiedziach {umiejetnosc} zamienia się na opis zdolności wybranego kota.
 const META = [
@@ -429,6 +493,14 @@ const META = [
     escape: true, goni: 'sniezyca', snieg: true, poscig: [0.54, 0.14], grzybki: [10, 8], hints: [{ c: 0, t: 'Biegnij! Śnieżyca jest tuż za tobą, a dzwoneczek otworzy most' }, { c: 16, t: '' }] },
   { sekcja: 4, land: 4, name: 'Kraina Zachodzącego Słońca', subtitle: 'Słońce chowa się za horyzont. Ostatnie smaczki czekają…', required: 16, par: 75, muzyka: 'zachod',
     grzybki: [2, 9, 10, 1], hints: [] },
+  { sekcja: 4, land: 21, name: 'Huśtawki o Zmierzchu', subtitle: 'Kto pierwszy, ten się buja. Kotki mają pierwszeństwo.', required: 15, par: 80, muzyka: 'zachod2',
+    grzybki: [9, 2], hints: [{ c: 0, t: '' }, { c: 9, t: 'Wskocz na huśtawkę i skacz dalej, gdy wychyli się do przodu' }, { c: 22, t: '' }] },
+  { sekcja: 4, land: 22, name: 'Deszcz Gwiazd', subtitle: 'Pomyśl życzenie. Byle nie o dokładce.', required: 15, par: 85, muzyka: 'zachod3',
+    grzybki: [10, 4], hints: [{ c: 0, t: '' }, { c: 9, t: 'Błysk ostrzega: tu spadnie gwiazda! Gdy wyląduje, wskocz na nią' }, { c: 25, t: '' }] },
+  { sekcja: 4, land: 23, name: 'Słońce i Księżyc', subtitle: 'Dzień czy noc? Dla kotka każda pora jest dobra na drzemkę.', required: 15, par: 95, muzyka: 'zachod4',
+    grzybki: [1, 9], hints: [{ c: 0, t: '' }, { c: 6, t: 'Podskocz i trąć kulę: dzień zamieni się w noc i pojawią się inne platformy' }, { c: 24, t: '' }] },
+  { sekcja: 4, land: 24, name: 'Ucieczka przed Nocą', subtitle: 'Ktoś zjadł gwiazdy. I nadal jest głodny.', required: 0, par: 40, muzyka: 'zachod5',
+    escape: true, goni: 'cien', poscig: [0.54, 0.14], grzybki: [2, 10], hints: [{ c: 0, t: 'Biegnij! Wielki Cień jest tuż za tobą' }, { c: 16, t: '' }, { c: 52, t: 'Trąć kulę, a księżyc zapali platformy!' }, { c: 60, t: '' }] },
 ];
 
 const HEAD = `// Poziomy gry. WYGENEROWANE przez narzedzia/generuj_mapy.js – zmiany wprowadzaj tam.
@@ -444,7 +516,7 @@ const HEAD = `// Poziomy gry. WYGENEROWANE przez narzedzia/generuj_mapy.js – z
 //   V  stalaktyt pod stropem
 //   P  start kotka
 // required = ile smaczków zebrać, par = czas (s) na gwiazdkę, grzybki = numery grafik mushroomN.png od lewej,
-// movers = ruchome płyty, winds = słupy wiatru, logs = pływające kłody, leaves = spadające liście, blinks = migoczące kryształy, gates = bramy z przyciskami, books = latające książki, wheels = koła zębate, puffs = miękkie chmurki, rainbows = tęcze z dzwoneczkami, balloons = balony, hints = podpowiedzi,
+// movers = ruchome płyty, winds = słupy wiatru, logs = pływające kłody, leaves = spadające liście, blinks = migoczące kryształy, gates = bramy z przyciskami, books = latające książki, wheels = koła zębate, puffs = miękkie chmurki, rainbows = tęcze z dzwoneczkami, balloons = balony, swings = huśtawki, stars = spadające gwiazdy, dusks = platformy dnia i nocy, orbs = kule zmieniające porę, hints = podpowiedzi,
 // sekcja = kraina (indeks w SECTIONS), land = zestaw grafiki (bgN, tileN; od 0).
 `;
 let out = HEAD + `\nconst SECTIONS = ${JSON.stringify(SECTIONS)};\n` + '\nconst LEVELS = [\n';
@@ -458,7 +530,7 @@ levels.forEach((lv, i) => {
   if (!m.escape && n.Z !== 3) throw new Error('mają być 3 złote rybki');
   out += '  {\n';
   for (const [k, v] of Object.entries(m)) out += `    ${k}: ${JSON.stringify(v)},\n`;
-  for (const k of ['movers', 'winds', 'logs', 'leaves', 'blinks', 'gates', 'books', 'wheels', 'puffs', 'rainbows', 'balloons']) out += `    ${k}: ${JSON.stringify(lv[k])},\n`;
+  for (const k of ['movers', 'winds', 'logs', 'leaves', 'blinks', 'gates', 'books', 'wheels', 'puffs', 'rainbows', 'balloons', 'swings', 'stars', 'dusks', 'orbs']) out += `    ${k}: ${JSON.stringify(lv[k])},\n`;
   out += '    map: [\n';
   out += lv.map.map(r => `      '${r}',`).join('\n') + '\n    ],\n  },\n';
 });

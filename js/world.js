@@ -111,6 +111,7 @@ const STONE = [
   ['#4f86c8', '#1f3f80', '#e8f8ff'], ['#6a48a8', '#34246a', '#ff9af0'], ['#8a5a3a', '#4a2e24', '#ffc04a'], ['#4a3a7a', '#221c4c', '#ff6a7a'],
   ['#a39a8c', '#645a52', '#d8e04a'], ['#a898a8', '#64566a', '#f0b0f0'], ['#a8886a', '#5c4444', '#ffc86a'], ['#6a6a9a', '#34345e', '#a8e8ff'],
   ['#4a62b8', '#24347a', '#a8f04a'], ['#5a6ab0', '#2c3a74', '#d0f04a'], ['#6a4a80', '#3a2450', '#ffb04a'], ['#4668c0', '#1c2f7c', '#e0ecff'],
+  ['#7a4a78', '#3e2344', '#ffb0a0'], ['#3f6a86', '#1f3350', '#7fe0a0'], ['#7a5a50', '#42303a', '#ffc860'], ['#3f4aa0', '#1c2262', '#5fe0e0'],
 ];
 function drawSlab(ctx, x, y, w, h, land, seed) {
   const [a, b, edge] = STONE[land];
@@ -672,6 +673,167 @@ class Balloon extends FlyBook {
 }
 
 // ---------------------------------------------------------------- WIATR – słup powietrza unoszący kotka
+
+// ---------------------------------------------------------------- KRAINA ZACHODZĄCEGO SŁOŃCA
+
+// Huśtawka na linach: wahadło zawieszone na małym księżycu. Zależy tylko od czasu świata.
+class Swing {
+  constructor(d) {
+    this.px = (d.c + 0.5) * TILE; this.py = d.r * TILE; this.len = d.len * TILE; this.amp = d.amp; this.time = d.czas; this.faza = (d.faza || 0) * d.czas;
+    this.w = 76; this.h = 12; this.t = 0; this.quiet = 0;
+    const reach = Math.sin(d.amp) * this.len;
+    this.x0 = this.px - reach - this.w / 2; this.mx = reach * 2;
+    this.x = this.px; this.y = 0; this.update(0); this.dx = 0; this.prevY = this.y;
+  }
+  step() { if (this.quiet <= 0) Sfx.swing(); this.quiet = 0.25; }
+  update(dt) {
+    this.t += dt; this.quiet = Math.max(0, this.quiet - dt);
+    this.a = Math.sin((this.t + this.faza) / this.time * Math.PI * 2) * this.amp;
+    const nx = this.px + Math.sin(this.a) * this.len - this.w / 2;
+    this.prevY = this.y; this.dx = nx - this.x; this.x = nx; this.y = this.py + Math.cos(this.a) * this.len;
+  }
+  draw(ctx, t) {
+    const { px, py, x, y, w } = this, cx = x + w / 2;
+    glow(ctx, px, py - 6, 34, '255,232,150', 0.5 + Math.sin(t * 2 + px) * 0.08);
+    ctx.fillStyle = 'rgba(255,240,200,0.4)';                      // łuk, po którym się buja
+    for (let i = -4; i <= 4; i++) { const a = this.amp * i / 4; ctx.beginPath(); ctx.arc(px + Math.sin(a) * this.len, py + Math.cos(a) * this.len + 16, 1.4, 0, Math.PI * 2); ctx.fill(); }
+    ctx.lineCap = 'round';
+    for (const s of [-1, 1]) {                                     // liny z pnączem i listkami
+      const x1 = px + s * 9, y1 = py - 2, x2 = cx + s * (w / 2 - 7), y2 = y + 3;
+      ctx.strokeStyle = '#5a3524'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.strokeStyle = '#e0a868'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      for (let i = 1; i < 6; i++) {
+        const q = i / 6, lx = x1 + (x2 - x1) * q, ly = y1 + (y2 - y1) * q, r = (i % 2 ? 1 : -1);
+        ctx.fillStyle = i % 2 ? '#ff7ac0' : '#7fd08a'; ctx.beginPath(); ctx.ellipse(lx + r * 4, ly, 4.4, 2.2, r * 0.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.save(); ctx.translate(px, py - 8); ctx.rotate(-0.5 + Math.sin(t * 1.3 + px) * 0.05);     // księżyc trzymający liny
+    ctx.fillStyle = '#ffe9a0'; ctx.strokeStyle = '#c98a2c'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(0, 0, 14, Math.PI * 0.15, Math.PI * 1.35, false); ctx.quadraticCurveTo(-1, -1, 12.5, 6.4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.translate(cx, y); ctx.rotate(-this.a * 0.12);  // deska prawie pozioma, żeby łapki stały równo
+    const g = ctx.createLinearGradient(0, 0, 0, 12); g.addColorStop(0, '#f0b878'); g.addColorStop(0.4, '#b8743c'); g.addColorStop(1, '#6e3e22');
+    ctx.fillStyle = g; roundRect(ctx, -w / 2, 0, w, 11, 4);
+    ctx.fillStyle = 'rgba(255,240,205,0.85)'; ctx.fillRect(-w / 2 + 3, 0, w - 6, 1.6);
+    ctx.strokeStyle = 'rgba(80,42,20,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-w / 2 + 14, 5); ctx.lineTo(-6, 6); ctx.moveTo(6, 7); ctx.lineTo(w / 2 - 12, 6); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// Spadająca gwiazda: błysk w miejscu lądowania, upadek (rani), potem przez chwilę świecący stopień.
+const STAR_WARN = 0.9, STAR_FALL = 0.36, STAR_REST = 0.45, STAR_DX = 170, STAR_DY = 340;
+class FallStar {
+  constructor(d) {
+    this.w = 58; this.h = 14; this.x0 = this.x = (d.c + 1) * TILE - this.w / 2; this.y = this.prevY = d.r * TILE; this.mx = 0; this.dx = 0;
+    this.time = d.czas; this.faza = (d.faza || 0) * d.czas; this.t = 0; this.landed = false; this.squash = 0; this.update(0); this.landed = false;
+  }
+  step() { if (this.squash <= 0) this.squash = 0.3; }
+  update(dt) {
+    this.t += dt; this.squash = Math.max(0, this.squash - dt);
+    const was = this.falling;
+    this.p = (this.t + this.faza) % this.time;
+    this.falling = this.p >= STAR_WARN && this.p < STAR_WARN + STAR_FALL;
+    this.gone = this.p < STAR_WARN + STAR_FALL || this.p > this.time - STAR_REST ? 1 : 0;
+    if (was && !this.falling && !this.gone) this.landed = true;    // gra dorysuje iskry i dźwięk
+  }
+  get at() { const q = Math.min(1, Math.max(0, (this.p - STAR_WARN) / STAR_FALL)); return { x: this.x0 + this.w / 2 + STAR_DX * (1 - q), y: this.y + 10 - STAR_DY * (1 - q), q }; }
+  get hit() { const a = this.at; return { x: a.x - 11, y: a.y - 11, w: 22, h: 22 }; }
+  draw(ctx, t) {
+    const cx = this.x0 + this.w / 2, { y, w } = this;
+    ctx.save();
+    if (this.p < STAR_WARN) {                                      // ostrzeżenie: smuga toru i pulsujące kółko
+      const k = this.p / STAR_WARN, a = 0.35 + 0.5 * k;
+      const g = ctx.createLinearGradient(cx, y, cx + STAR_DX, y - STAR_DY); g.addColorStop(0, `rgba(255,240,150,${0.5 * k})`); g.addColorStop(1, 'rgba(255,240,150,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.setLineDash([5, 7]); ctx.lineDashOffset = t * 60; ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(cx + STAR_DX, y - STAR_DY); ctx.stroke(); ctx.setLineDash([]);
+      glow(ctx, cx, y + 6, 40, '255,230,120', 0.6 * a);
+      ctx.strokeStyle = `rgba(255,246,190,${a})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, y + 6, w / 2 * (1.35 - 0.35 * k), 8 * (1.35 - 0.35 * k), 0, 0, Math.PI * 2); ctx.stroke();
+      const s = 3 + 6 * k; ctx.strokeStyle = '#fffbe0'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx - s, y + 6); ctx.lineTo(cx + s, y + 6); ctx.moveTo(cx, y + 6 - s); ctx.lineTo(cx, y + 6 + s); ctx.stroke();
+    } else if (this.falling) {
+      const a = this.at, g = ctx.createLinearGradient(a.x, a.y, a.x + 90, a.y - 180); g.addColorStop(0, 'rgba(255,245,170,0.95)'); g.addColorStop(0.4, 'rgba(255,170,220,0.5)'); g.addColorStop(1, 'rgba(150,150,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(a.x - 10, a.y - 5); ctx.lineTo(a.x + 90, a.y - 180); ctx.lineTo(a.x + 10, a.y + 5); ctx.fill();
+      glow(ctx, a.x, a.y, 44, '255,240,160', 0.9); this.star(ctx, a.x, a.y, 17, t * 14, 1);
+    } else {
+      const left = this.time - STAR_REST - this.p, out = this.gone ? Math.max(0, 1 - (this.p - this.time + STAR_REST) / 0.3) : 1;
+      ctx.globalAlpha = out * (left < 0.7 && left > 0 ? 0.6 + 0.4 * Math.cos(left * 30) : 1);
+      const d = Math.sin(Math.min(1, this.squash / 0.3) * Math.PI) * 2;
+      glow(ctx, cx, y + 10, 58, '255,232,130', 0.55 + Math.sin(t * 4 + cx) * 0.08);
+      this.star(ctx, cx, y + 15 + d, 25, 0, 1);
+      const g = ctx.createLinearGradient(0, y, 0, y + 9); g.addColorStop(0, '#fffdf0'); g.addColorStop(0.5, '#ffe58a'); g.addColorStop(1, '#f2b23a');
+      ctx.fillStyle = g; roundRect(ctx, cx - w / 2, y + d, w, 8, 4);
+      ctx.fillStyle = '#6a3a1c'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + s * 6, y + 15 + d, 1.9, 0, Math.PI * 2); ctx.fill(); }      // buźka
+      ctx.strokeStyle = '#6a3a1c'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(cx, y + 17 + d, 3.4, 0.25, Math.PI - 0.25); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,120,150,0.55)'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + s * 11, y + 18.5 + d, 2.4, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+  star(ctx, x, y, r, rot) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.55 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+    ctx.closePath();
+    const g = ctx.createRadialGradient(x - r * 0.2, y - r * 0.3, 1, x, y, r); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.55, '#ffd84a'); g.addColorStop(1, '#f59a2a');
+    ctx.fillStyle = g; ctx.fill(); ctx.lineJoin = 'round'; ctx.strokeStyle = '#d9801e'; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+}
+
+function drawSunSign(ctx, x, y, r) {
+  ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, q = i % 2 ? r * 0.72 : r * 1.25; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); ctx.fill();
+}
+function drawMoonSign(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0.35, Math.PI * 1.62); ctx.quadraticCurveTo(x - r * 0.35, y + r * 0.1, x + r * 0.94, y + r * 0.34); ctx.closePath(); ctx.fill(); }
+
+// Platforma dnia albo nocy: istnieje tylko, gdy w poziomie jest odpowiednia pora (level.night).
+class DuskSlab {
+  constructor(d, level) { this.level = level; this.noc = !!d.noc; this.x0 = this.x = d.c * TILE; this.y = this.prevY = d.r * TILE; this.w = d.w * TILE; this.h = 14; this.dx = 0; this.k = this.gone ? 0 : 1; }
+  get gone() { return this.level.night !== this.noc; }
+  step() {}
+  update() {}
+  draw(ctx, t) {
+    const { x, y, w, h, noc } = this, cx = x + w / 2, rgb = noc ? '170,200,255' : '255,205,90', sign = noc ? drawMoonSign : drawSunSign;
+    this.k += ((this.gone ? 0 : 1) - this.k) * 0.18;
+    ctx.save();
+    if (this.k < 0.97) {                                           // zarys: tu pojawi się platforma
+      ctx.globalAlpha = 0.75 * (1 - this.k);
+      ctx.fillStyle = 'rgba(20,14,50,0.35)'; roundRect(ctx, x, y, w, h, 6);
+      ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]); ctx.strokeRect(x + 2, y + 1, w - 4, h - 2); ctx.setLineDash([]);
+      ctx.fillStyle = `rgb(${rgb})`; sign(ctx, cx, y + h / 2, 5);
+    }
+    if (this.k > 0.03) {
+      ctx.globalAlpha = this.k;
+      glow(ctx, cx, y + 8, w * 0.75, rgb, 0.45 + Math.sin(t * 2.4 + x) * 0.07);
+      const g = ctx.createLinearGradient(0, y, 0, y + h);
+      if (noc) { g.addColorStop(0, '#f2f6ff'); g.addColorStop(0.4, '#9db4f0'); g.addColorStop(1, '#4a58b0'); } else { g.addColorStop(0, '#fff6cc'); g.addColorStop(0.4, '#ffc23e'); g.addColorStop(1, '#d0641e'); }
+      ctx.fillStyle = g; roundRect(ctx, x, y, w, h, 6);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillRect(x + 5, y + 1, w - 10, 1.6);
+      ctx.fillStyle = noc ? '#5a6ac8' : '#e88a24'; ctx.beginPath(); ctx.arc(cx, y + h - 1, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = noc ? '#dfe8ff' : '#fff0b8'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = noc ? '#f4f8ff' : '#fff3b0'; sign(ctx, cx, y + h - 1, 6);
+    }
+    ctx.restore();
+  }
+}
+
+// Magiczna kula: dotknięcie zamienia dzień w noc i z powrotem. Działa raz na skok (uzbraja się, gdy kotek stanie na łapkach).
+class DuskOrb {
+  constructor(d) { this.x = d.c * TILE + 1; this.y = d.r * TILE + 1; this.w = this.h = TILE - 2; this.armed = true; this.spin = 0; this.a = 0; }
+  touch(cat, level, dt) {
+    const on = overlap(cat, this);
+    this.spin = Math.max(0, this.spin - dt);
+    if (on && this.armed) { this.armed = false; this.spin = 0.7; level.night = !level.night; return true; }
+    if (!on && cat.onGround) this.armed = true;
+    return false;
+  }
+  draw(ctx, t, night) {
+    const cx = this.x + this.w / 2, cy = this.y + this.h / 2 + Math.sin(t * 2 + this.x) * 2.5, r = 15, target = night ? Math.PI : 0;
+    this.a += (target - this.a) * 0.15;
+    glow(ctx, cx, cy, 52, night ? '170,200,255' : '255,210,100', 0.65 + this.spin * 0.5 + Math.sin(t * 3) * 0.06);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(this.a);
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.save(); ctx.clip();
+    ctx.fillStyle = '#ffb52e'; ctx.fillRect(-r, -r, r * 2, r); ctx.fillStyle = '#33409a'; ctx.fillRect(-r, 0, r * 2, r);
+    ctx.fillStyle = '#fff3b0'; drawSunSign(ctx, 0, -7, 4.2); ctx.fillStyle = '#eef3ff'; drawMoonSign(ctx, 0, 7.5, 4.6);
+    ctx.restore(); ctx.strokeStyle = '#fff6d8'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.beginPath(); ctx.ellipse(cx - 5, cy - 8, 4.5, 2.4, -0.6, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 4; i++) { const a = t * 1.4 + i * Math.PI / 2; ctx.fillStyle = i % 2 ? '#ffe28a' : '#bcd0ff'; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 22, cy + Math.sin(a) * 8, 1.8, 0, Math.PI * 2); ctx.fill(); }
+    if (this.spin > 0) { ctx.strokeStyle = `rgba(255,250,220,${this.spin})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, cy, 18 + (0.7 - this.spin) * 130, 0, Math.PI * 2); ctx.stroke(); }
+  }
+}
 
 const WIND_LIFT = 200;
 class Wind {

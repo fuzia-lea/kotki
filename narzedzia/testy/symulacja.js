@@ -245,7 +245,9 @@ assert.equal(G.state, 'end'); render();
 assert.equal(Save.totalStars(), N * 3); assert.equal(Save.totalGold(), GOLD); assert(Save.allGold() && Save.data.ach.ulga && Save.data.ach.polow && Save.data.ach.gwiazdy);
 assert.equal(+storage.kotek_best, Save.totalScore());
 Save.load(); assert.equal(Save.totalStars(), N * 3);
-storage.kotek_postep = '{"v":2,"stars":"x","unlocked":99,"gold":[null,900]}'; Save.load(); assert(Save.data.unlocked === N - 1 && Save.totalStars() === 0);
+storage.kotek_postep = '{"v":2,"stars":"x","unlocked":99,"gold":[null,900]}'; Save.load(); assert(Save.data.unlocked === at('zachod1') && Save.totalStars() === 0);
+storage.kotek_postep = '{"v":3,"ids":["las1","zachod1"],"unlocked":1,"stars":[7,3]}'; Save.load(); assert(Save.data.unlocked === at('zachod2'), 'nowe poziomy otwarte dla tych, którzy skończyli grę');
+storage.kotek_postep = JSON.stringify({ v: 3, ids: LEVELS.map(l => l.id), unlocked: N - 1, stars: LEVELS.map(() => 7) }); Save.load(); assert(Save.data.unlocked === N - 1);
 // zapis sprzed podziału na poziomy: krainy trafiają na nowe miejsca, nic się nie blokuje
 storage.kotek_postep = '{"unlocked":3,"stars":[7,3,1,0,0,0],"gold":[7,1],"best":[500,400,300]}'; Save.load();
 const J = at('jaskinie1'), R = at('ruiny1');
@@ -290,4 +292,27 @@ ok('widmowy smok goni, ryczy, staje przy mocy Fuzi i zatyka nos przy Złotej Kuw
   quiet('chmury5'); render(); step(Math.ceil(5 / STEP)); assert(G.fails >= 1, 'śnieżyca dogania'); render(); step(1300); render();
   G.cat.placeAt(G.goldLitter.x + 20, G.goldLitter.y + 18); step(60); render(); assert(G.litterT > 0);
   ok('chmurki, tęcze, balony i śnieżyca działają, a moc Fuzi je zatrzymuje');
+}
+
+// 10) Elementy Krainy Zachodzącego Słońca: huśtawki, spadające gwiazdy, dzień i noc, Wielki Cień
+{
+  const { Swing, FallStar, DuskSlab } = require('./atrapa.js');
+  const quiet = (id, ci = 0) => { G.catIndex = ci; loadLevel(at(id)); setState('play'); G.enemies.length = 0; G.treats.length = 0; G.golds.length = 0; };
+  const find = C => G.level.platforms.find(p => p instanceof C);
+  quiet('zachod2'); const sw = find(Swing); G.cat.placeAt(sw.x + sw.w / 2, sw.y - 2); let lo = 1e9, hi = 0, off = 0;
+  for (let i = 0; i < 500; i++) { step(1); lo = Math.min(lo, G.cat.cx); hi = Math.max(hi, G.cat.cx); if (i > 30 && !G.cat.onGround) off++; }
+  render(); assert(hi - lo > 120 && off === 0, `kotek buja się na huśtawce ${hi - lo} ${off}`);
+  quiet('zachod2', 1); const s2 = find(Swing); G.cat.placeAt(s2.x + s2.w / 2, s2.y - 2); step(60); stopNow(); const sx2 = s2.x; step(200); render(); assert(s2.x === sx2 && G.cat.onGround, 'huśtawka stoi w zatrzymanym czasie');
+  quiet('zachod3'); const st = find(FallStar); st.t = 0; st.faza = 0; st.update(0.5); render(); assert(st.gone && !st.falling, 'gwiazda ostrzega'); st.update(0.5); render(); assert(st.falling && st.gone, 'gwiazda spada');
+  G.cat.placeAt(st.at.x, st.at.y + 20); step(1); assert(G.fails === 1, 'spadająca gwiazda rani'); step(200);
+  while (st.gone) step(1); G.cat.placeAt(st.x + st.w / 2, st.y - 2); step(40); render(); assert(G.cat.onGround && G.cat.ride === st, 'na gwieździe można stać'); step(400); assert(G.cat.ride !== st, 'gwiazda gaśnie');
+  quiet('zachod3', 1); const f2 = find(FallStar); f2.t = 1.0; f2.faza = 0; f2.update(0); stopNow(); G.cat.placeAt(f2.at.x, f2.at.y + 20); step(1); assert(f2.falling && G.fails === 0, 'zatrzymana gwiazda nie rani'); render();
+  quiet('zachod4'); const L = G.level, sun = L.platforms.find(p => p instanceof DuskSlab && !p.noc), moon = L.platforms.find(p => p instanceof DuskSlab && p.noc), orb = L.orbs[0];
+  assert(!sun.gone && moon.gone); step(5); G.cat.placeAt(orb.x + 15, orb.y + 40); step(2); assert(L.night && sun.gone && !moon.gone, 'kula włącza noc'); render(); step(20); assert(L.night, 'jeden skok = jedna zmiana');
+  step(150); render(); G.cat.placeAt(moon.x + 48, moon.y - 2); step(20); assert(G.cat.ride === moon, 'platforma nocy trzyma'); G.cat.placeAt(orb.x + 15, orb.y + 40); step(2); assert(!L.night, 'kula przywraca dzień');
+  L.night = true; G.cat.placeAt(G.cat.cx, L.pxH + 100); step(200); assert(!L.night && G.fails === 1, 'po wpadce wraca dzień');
+  quiet('zachod5'); step(130); render(); assert(G.smok && G.smok.hiss > 0, 'Cień syczy'); step(Math.ceil(6 / STEP)); render(); assert(G.fails >= 1, 'Cień dogania');
+  quiet('zachod5', 1); step(150); stopNow(); const cx = G.smok.run; step(200); render(); assert(G.smok.run === cx, 'Cień stoi w zatrzymanym czasie');
+  quiet('zachod5'); step(60); G.scroll = G.level.pxW - 640; G.cat.placeAt(G.goldLitter.x + 20, G.goldLitter.y + 18); step(40); render(); assert(G.smok.fuj > 0 && !G.smok.kich); step(80); render(); assert(G.smok.kich, 'Cień kicha'); step(200); render(); assert.notEqual(G.state, 'play');
+  ok('huśtawki, gwiazdy, dzień i noc oraz Wielki Cień działają, a moc Fuzi je zatrzymuje');
 }

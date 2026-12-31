@@ -52,7 +52,9 @@ const Save = (() => {
       at.forEach((to, from) => { if (to >= 0) now[to] = old[from]; });
       raw[k] = now;
     }
-    raw.unlocked = Math.max(0, at[Math.max(0, Math.min(at.length - 1, raw.unlocked | 0))]);
+    const ost = Math.max(0, Math.min(at.length - 1, raw.unlocked | 0));
+    raw.unlocked = Math.max(0, at[ost]);
+    if (ost === at.length - 1 && raw.stars[raw.unlocked] & 1) raw.unlocked++;      // ukończony dawny ostatni poziom otwiera dołożone po nim
     const nums = a => (Array.isArray(a) ? a.slice(0, LEVELS.length).map(v => Math.max(0, v | 0)) : []);
     d.unlocked = Math.max(0, Math.min(LEVELS.length - 1, raw.unlocked | 0));
     d.stars = nums(raw.stars).map(v => v & 7);

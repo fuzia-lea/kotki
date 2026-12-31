@@ -111,6 +111,11 @@ const Sfx = (() => {
     pop(){ noise(0.08, 0.45, 2200, 0, 'highpass'); tone(520, 0.12, 'square', 0.12, 120); },
     blizzard(){ noise(1.5, 0.22, 520, 0); noise(1.3, 0.12, 1500, 0.3); tone(310, 1.4, 'sine', 0.05, 520, 0.1); tone(420, 1.1, 'sine', 0.04, 250, 0.9); },
     thunder(){ noise(1.6, 0.26, 110, 0.25, 'lowpass'); tone(52, 1.2, 'sine', 0.2, 34, 0.25); },
+    // Zachód: skrzypnięcie huśtawki, lądowanie gwiazdy, dzień i noc, syk Wielkiego Cienia
+    swing(){ tone(300, 0.16, 'triangle', 0.07, 380); tone(250, 0.18, 'triangle', 0.06, 210, 0.14); noise(0.08, 0.08, 800, 0, 'lowpass'); },
+    star2(){ [1568, 2093, 2637, 3136].forEach((f, i) => tone(f, 0.4, 'sine', 0.1, null, i * 0.045)); noise(0.18, 0.14, 900, 0, 'lowpass'); },
+    dusk(night){ (night ? [1047, 784, 659, 523] : [523, 659, 784, 1047]).forEach((f, i) => tone(f, 0.5, 'sine', 0.17, null, i * 0.07)); noise(0.4, 0.08, night ? 500 : 2600, 0.05); },
+    hiss(){ noise(0.95, 0.2, 3800, 0, 'highpass'); noise(0.7, 0.12, 1500, 0.05); tone(130, 0.9, 'sawtooth', 0.09, 62); },
     shatter(){ noise(0.25, 0.3, 380, 0, 'lowpass'); noise(0.12, 0.2, 4200, 0, 'highpass'); tone(2200, 0.2, 'triangle', 0.09, 1200); },
     litter(){
       for (let i = 0; i < 4; i++) noise(0.12, 0.25, 3000, i * 0.18, 'highpass');
