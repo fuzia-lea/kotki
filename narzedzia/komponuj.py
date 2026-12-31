@@ -129,6 +129,21 @@ SONGS['ruiny5'] = odmiana('ruiny', tempo=318, key=62,      # Ucieczka przy Pełn
     form=[('A', 'burdon dudy:mel taiko2 staccato:ost'), ('A', 'burdon dudy:mel fiddle:mel staccato:ost gitara:ost kontrabas:bas sub werbel rock2'), ('B', 'staccato:ost gitara:ost smyczki:mel trabki:mel3 chor puzony:akcent kontrabas:bas sub taiko3 rock2 werbel gliss'),
           ('A', 'glos:mel chorO staccato:ost taiko2 kontrabas:bas'), ('B', 'staccato:ost gitara:ost smyczki:mel dudy:mel trabki:mel3 rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 werbel kotly gliss', 2)])
 
+# Poziomy 2–5 Zamku w Chmurach: ta sama melodia co 'chmury'.
+SONGS['chmury2'] = odmiana('chmury', tempo=240, key=60,      # Puszyste Ogrody: miękko i sennie, klarnet, harfa, pozytywka
+    form=[('A', 'harfa klarnet:mel cieply:cicho'), ('A', 'harfa klarnet:mel skrzypce:mel3 pizz:walc cieply:cicho'), ('B', 'harfa flet:mel altowki:mel- chorO pad kontrabas:bas bodhran dzwonki:blask gliss'),
+          ('A', 'pozytywka:mel+ pizz:walc cieply:cicho'), ('B', 'harfa smyczki:mel flet:mel wiolonczela:kontra chorO pad kontrabas:bas sub taiko1 dzwonki:blask gliss')])
+SONGS['chmury3'] = odmiana('chmury', tempo=300, key=62,      # Tęczowe Mosty: jasno i skocznie, dzwoneczki, whistle, klaskanie
+    form=[('A', 'celesta:mel krysztal:echo'), ('A', 'celesta:mel+ whistle:mel lutnia:arp kontrabas:bas bodhran klaski'), ('B', 'lutnia:arp fiddle:mel skrzypce:mel3 pad kontrabas:bas bodhran klaski dzwonki:blask dzwony:blask gliss'),
+          ('A', 'pozytywka:mel+ harfa glos:mel krysztal:echo cieply:cicho'), ('B', 'lutnia:arp smyczki:mel whistle:mel+ celesta:mel+ rogi:kontra chor pad kontrabas:bas sub taiko2 klaski dzwonki:blask dzwony:blask gliss')])
+SONGS['chmury4'] = odmiana('chmury', tempo=270, key=57,      # Balonowy Port: podróżniczo, akordeon i skrzypce jak w porcie o zachodzie
+    form=[('A', 'akordeon:mel pizz:walc'), ('A', 'akordeon:mel klarnet:mel3 pizz:walc wiolonczela:kontra bodhran'), ('B', 'fiddle:mel akordeon:walc lutnia:arp rogi:kontra kontrabas:bas bodhran klaski gliss'),
+          ('A', 'wiolonczela:mel harfa cieply:cicho'), ('B', 'lutnia:arp smyczki:mel fiddle:mel akordeon:mel3 rogi:kontra pad kontrabas:bas sub taiko2 bodhran klaski gliss')])
+SONGS['chmury5'] = odmiana('chmury', tempo=414, key=62, scale='minor', harm=True,      # Ucieczka przez Burzę: melodia ciemnieje do molla, grzmoty bębnów i chór
+    form=[('A', 'staccato:ost wiolonczela:mel taiko2 sub'), ('A', 'staccato:ost smyczki:mel rogi:kontra kontrabas:bas sub taiko3 kotly'), ('B', 'staccato:ost gitara:ost smyczki:mel trabki:mel3 chor puzony:akcent kontrabas:bas sub taiko3 rock2 gliss'),
+          ('A', 'glos:mel chorO staccato:ost taiko2 kontrabas:bas'), ('B', 'staccato:ost gitara:ost smyczki:mel fiddle:mel trabki:mel3 rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 kotly gliss'),
+          ('B', 'staccato:ost gitara:ost smyczki:mel fiddle:mel whistle:mel+ trabki:mel3 rogi:kontra chor pad puzony:akcent kontrabas:bas sub taiko3 rock2 kotly dzwony:blask gliss', 2)])
+
 
 class Song:
     def __init__(self, name):

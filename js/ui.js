@@ -227,8 +227,68 @@ function drawDragon(ctx, t) {
   ctx.restore();
   if (s.fuj > 0.5 && G.state !== 'result') text(ctx, 'Fuuuj!', s.x - 30, s.y - 92 - Math.sin(t * 3) * 3, 16, '#bfe6ff');
 }
+
+// Śnieżyca (Chmury): biała, wirująca ściana śniegu. Przy Złotej Kuwecie cichnie i odsuwa się.
+let snowPuffImg = null;
+function snowPuff() {                                         // jeden miękki obłoczek, rysowany raz i powielany
+  if (snowPuffImg) return snowPuffImg;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const c = cv.getContext('2d'), g = c.createRadialGradient(56, 50, 6, 64, 64, 63);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.55, 'rgba(236,244,255,0.7)'); g.addColorStop(0.85, 'rgba(180,205,250,0.28)'); g.addColorStop(1, 'rgba(180,205,250,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  return (snowPuffImg = cv);
+}
+function drawBlizzard(ctx, t) {
+  const a = G.litterT > 0 ? Math.min(1, G.litterT / 2) : G.state === 'grow' || G.state === 'result' ? 0 : 1;
+  if (a <= 0) return;
+  ctx.save(); ctx.translate((a - 1) * 150, 0);
+  const g = ctx.createLinearGradient(0, 0, 135, 0);
+  g.addColorStop(0, 'rgba(240,248,255,0.97)'); g.addColorStop(0.35, 'rgba(205,225,255,0.75)'); g.addColorStop(1, 'rgba(170,200,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 135, VIEW_H);
+  const puff = snowPuff();
+  for (let i = 0; i < 34; i++) {                              // miękkie, toczące się kłęby śniegu na czole zamieci
+    const p = (t * (0.25 + hash(i + 2) * 0.3) + hash(i * 3)) % 1, r = 34 + hash(i) * 34;
+    const y = (hash(i + 13) + p * 0.35) % 1 * (VIEW_H + 80) - 40, x = -4 + hash(i + 7) * 46 + Math.sin(t * 2.6 + i * 1.7) * 9;
+    ctx.globalAlpha = 0.35 + 0.6 * Math.sin(p * Math.PI); ctx.drawImage(puff, x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1; ctx.lineCap = 'round';
+  for (let i = 0; i < 22; i++) {                              // smugi wichury
+    const p = (t * (0.9 + hash(i) * 0.6) + hash(i + 11)) % 1, l = 40 + hash(i + 1) * 60, x = p * 230 - 20, y = hash(i + 4) * VIEW_H + Math.sin(t * 1.3 + i * 2) * 10;
+    ctx.strokeStyle = `rgba(255,255,255,${Math.sin(p * Math.PI) * 0.6})`; ctx.lineWidth = 1 + hash(i + 6) * 1.6;
+    ctx.beginPath(); ctx.moveTo(x - l, y + 4); ctx.quadraticCurveTo(x - l / 2, y - 7, x, y); ctx.stroke();
+  }
+  for (let i = 0; i < 46; i++) {                              // śnieżki porwane do przodu
+    const p = (t * (0.7 + hash(i) * 0.9) + hash(i + 20)) % 1, x = p * 170, y = hash(i + 40) * VIEW_H + Math.sin(p * 9 + i) * 16;
+    ctx.fillStyle = `rgba(255,255,255,${1 - p})`; ctx.beginPath(); ctx.arc(x, y, 1.4 + hash(i + 9) * 2.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+// Padający śnieg w całym poziomie (pole `snieg`): trzy głębie, wiatr wieje w stronę biegu.
+function drawSnow(ctx, t, camX) {
+  for (let z = 0; z < 3; z++) {
+    const sp = 1 + z * 0.6, w = VIEW_W + 40;
+    ctx.fillStyle = `rgba(255,255,255,${0.45 + z * 0.2})`; ctx.beginPath();
+    for (let i = z; i < 120; i += 3) {
+      const x = (((hash(i) * w + t * (46 + hash(i + 2) * 40) * sp - camX * (0.35 + z * 0.3) + Math.sin(t * 1.4 + i) * 10) % w) + w) % w - 20, y = (hash(i + 90) * 400 + t * (52 + hash(i + 5) * 46) * sp) % (VIEW_H + 20) - 10, r = 0.9 + z * 0.7 + hash(i + 7) * 0.8;
+      ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  }
+}
+// Daleka błyskawica w tle: rzadka i miękka (co ok. 9 s, bez ostrego migania).
+const FLASH_EVERY = 9;
+function drawLightning(ctx, t) {
+  const p = t % FLASH_EVERY, n = Math.floor(t / FLASH_EVERY);
+  if (p > 0.9) return;
+  const a = Math.min(1, p / 0.12) * (1 - p / 0.9), x0 = 120 + hash(n) * 420;
+  glow(ctx, x0, 40, 260, '190,205,255', 0.45 * a);
+  ctx.strokeStyle = `rgba(235,240,255,${a})`; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, -5);
+  for (let i = 1; i < 8; i++) ctx.lineTo(x0 + (hash(n * 9 + i) - 0.5) * 46, i * 22);
+  ctx.stroke();
+}
 // Co goni kotka: pole `goni` w levels.js (domyślnie zielona chmura).
-function drawChaser(ctx, t, L) { ({ lawina: drawAvalanche, smok: drawDragon }[L.goni] || drawChaseCloud)(ctx, t); }
+function drawChaser(ctx, t, L) { ({ lawina: drawAvalanche, smok: drawDragon, sniezyca: drawBlizzard }[L.goni] || drawChaseCloud)(ctx, t); }
 
 function drawEscapeHUD(ctx, g) {
   const x0 = 120, w = 400, goal = g.goldLitter.x;
@@ -236,7 +296,7 @@ function drawEscapeHUD(ctx, g) {
   ctx.fillStyle = 'rgba(255,255,255,0.18)'; roundRect(ctx, x0, 21, w, 6, 3);
   const k = Math.max(0, Math.min(1, g.cat.cx / goal)), q = Math.max(0, Math.min(1, g.scroll / goal));
   ctx.fillStyle = '#ffe36b'; roundRect(ctx, x0, 21, Math.max(6, w * k), 6, 3);
-  ctx.fillStyle = { lawina: '#8fb6ff', smok: '#4fb4ff' }[LEVELS[g.levelIndex].goni] || '#9fd23c'; roundRect(ctx, x0, 21, Math.max(6, w * q), 6, 3);
+  ctx.fillStyle = { lawina: '#8fb6ff', smok: '#4fb4ff', sniezyca: '#e4f2ff' }[LEVELS[g.levelIndex].goni] || '#9fd23c'; roundRect(ctx, x0, 21, Math.max(6, w * q), 6, 3);
   const img = Assets.get('cat_' + g.cat.def.id);
   if (img) ctx.drawImage(img, 256, 0, 256, 256, x0 + w * k - 14, 7, 28, 28);
   const lit = g.goldLitter.backImg;

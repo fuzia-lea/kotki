@@ -1,0 +1,19 @@
+﻿Załączam tło z mojej gry platformowej 2D jako wzór stylu: miękkie sylwetki, malarskie światło. Narysuj w tym stylu nową postać: Wielki Cień Kota, który przynosi noc i goni bohatera w ostatnim poziomie krainy.
+
+Wygląd: ogromny kot z czarno-granatowego cienia i dymu. Futro na karku i grzbiecie faluje jak dym, w środku sylwetki błyszczą drobne gwiazdy, które połknął. Czerwone świecące oczy, postrzępione uszy, długie wąsy, wielkie łapy z jasnymi pazurami. Wzdłuż grzbietu, głowy i łap cienka, jasnofioletowa krawędź światła, żeby było go widać na nocnym niebie. Groźny i majestatyczny, ale bajkowy, bez krwi i ran. Oryginalna postać, nie wzoruj się na żadnej istniejącej postaci z gry, książki ani filmu.
+
+Jeden obraz podzielony na cztery równe pola (2 kolumny i 2 rzędy), w każdym ten sam kot w innej pozie:
+- lewe górne: biegnie, pysk zamknięty, przednie łapy wyciągnięte do przodu
+- prawe górne: biegnie, pysk lekko otwarty, przednie łapy podkurczone pod siebie
+- lewe dolne: syczy z szeroko otwartym pyskiem, uszy położone, jedna łapa uniesiona do ciosu
+- prawe dolne: zabawna mina tuż przed kichnięciem: zmrużone oczy, zmarszczony nos, nadęte policzki, łapa przy nosie
+
+Zasady:
+- kot dokładnie z boku i zwrócony w prawo;
+- w każdym polu widać tylko przód: głowę, kark i przednie łapy; tułów w lewą stronę zamienia się w kłęby ciemnego dymu, bez tylnych łap i ogona;
+- we wszystkich polach ta sama wielkość, te same proporcje i to samo miejsce głowy, po prawej stronie pola;
+- kot wypełnia prawie całą wysokość pola, ale nie dotyka żadnej krawędzi i nie wchodzi do sąsiedniego pola;
+- brzegi postaci i dymu wyraźne, bez mgły, poświaty i półprzezroczystości na zewnątrz sylwetki;
+- tło w całości jednolicie jaskrawozielone (#00FF00), bez cieni, podłoża, ramek, linii między polami, szachownicy i napisów; na samym kocie żadnej zieleni.
+
+Zrób obraz w największej dostępnej rozdzielczości.

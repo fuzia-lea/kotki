@@ -104,6 +104,13 @@ const Sfx = (() => {
     flap(){ noise(0.32, 0.22, 260, 0, 'lowpass'); noise(0.22, 0.07, 900, 0.06); },
     roar(){ tone(150, 1.0, 'sawtooth', 0.16, 58); tone(97, 1.1, 'square', 0.09, 44, 0.04); tone(420, 0.7, 'triangle', 0.08, 170, 0.05); noise(1.0, 0.3, 480, 0.05, 'lowpass'); noise(0.9, 0.12, 2600, 0.25, 'highpass'); },
     sneeze(){ tone(240, 0.35, 'sawtooth', 0.08, 420); noise(0.3, 0.3, 1600, 0.4); tone(520, 0.3, 'sawtooth', 0.1, 130, 0.4); },
+    // Chmury: miękkie zapadnięcie, dzwoneczek tęczy, palnik balonu, pęknięcie, zawodząca śnieżyca
+    puff(){ noise(0.22, 0.16, 600, 0, 'lowpass'); tone(420, 0.16, 'sine', 0.08, 260); },
+    bell(){ [1319, 1976, 2637].forEach((f, i) => tone(f, 1.0 - i * 0.2, 'sine', 0.2 - i * 0.05)); [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.35, 'triangle', 0.1, null, 0.08 + i * 0.05)); },
+    balloon(){ noise(0.6, 0.16, 700, 0, 'lowpass'); tone(200, 0.5, 'sine', 0.1, 340); },
+    pop(){ noise(0.08, 0.45, 2200, 0, 'highpass'); tone(520, 0.12, 'square', 0.12, 120); },
+    blizzard(){ noise(1.5, 0.22, 520, 0); noise(1.3, 0.12, 1500, 0.3); tone(310, 1.4, 'sine', 0.05, 520, 0.1); tone(420, 1.1, 'sine', 0.04, 250, 0.9); },
+    thunder(){ noise(1.6, 0.26, 110, 0.25, 'lowpass'); tone(52, 1.2, 'sine', 0.2, 34, 0.25); },
     shatter(){ noise(0.25, 0.3, 380, 0, 'lowpass'); noise(0.12, 0.2, 4200, 0, 'highpass'); tone(2200, 0.2, 'triangle', 0.09, 1200); },
     litter(){
       for (let i = 0; i < 4; i++) noise(0.12, 0.25, 3000, i * 0.18, 'highpass');

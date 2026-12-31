@@ -271,3 +271,23 @@ step(Math.ceil(9 / STEP)); assert(G.fails >= 1, 'smok dogania'); render();
 loadLevel(at('ruiny5')); setState('play'); G.enemies.length = 0; step(60); G.scroll = G.level.pxW - 640; G.cat.placeAt(G.goldLitter.x + 20, G.goldLitter.y + 18); step(150); render();
 assert(G.litterT > 0 && G.smok.fuj > 0 && G.smok.w[3] === 1, 'smok zatyka nos'); step(Math.ceil(2 / STEP)); render(); assert.notEqual(G.state, 'play');
 ok('widmowy smok goni, ryczy, staje przy mocy Fuzi i zatyka nos przy Złotej Kuwecie');
+
+// 9) Elementy Chmur: miękkie chmurki, tęcze z dzwoneczkami, balony, śnieżyca
+{
+  const quiet = (id, ci = 0) => { G.catIndex = ci; loadLevel(at(id)); setState('play'); G.enemies.length = 0; G.treats.length = 0; G.golds.length = 0; };
+  const { Puff, Rainbow, Balloon } = require('./atrapa.js');
+  quiet('chmury2'); const pf = G.level.platforms.find(p => p instanceof Puff); G.cat.placeAt(pf.x + pf.w / 2, pf.y - 2); step(60); render();
+  assert(G.cat.onGround && pf.deep > 5 && !pf.gone, 'chmurka się ugina'); step(180); assert(pf.gone > 0 && G.cat.bottom > pf.y0 + 40, 'chmurka się rozwiewa'); render();
+  step(400); assert(!pf.gone && pf.deep === 0, 'chmurka wraca');
+  quiet('chmury2', 1); const pf2 = G.level.platforms.find(p => p instanceof Puff); G.cat.placeAt(pf2.x + pf2.w / 2, pf2.y - 2); step(30); stopNow(); const pd = pf2.deep; step(300); assert(pf2.deep === pd && G.cat.onGround, 'chmurka czeka w zatrzymanym czasie');
+  quiet('chmury3'); const rb = G.level.rainbows[0]; assert(rb.gone); G.cat.placeAt(rb.bells[0].x + 13, 11 * 32); step(3); assert(!rb.gone, 'dzwoneczek otwiera tęczę'); render();
+  let high = 1e9, air = 0; Input.held.right = true;
+  for (let i = 0; i < 300 && G.cat.cx < rb.x + rb.w + 40; i++) { step(1); high = Math.min(high, G.cat.bottom); if (!G.cat.onGround) air++; }
+  Input.held.right = false; assert(high < rb.y0 - 30 && air === 0 && G.cat.cx > rb.x + rb.w, `kotek przechodzi po tęczy ${high} ${air}`); render();
+  step(Math.ceil(6 / STEP)); const ev = rb.on; quiet('chmury3', 1); const r2 = G.level.rainbows[0]; r2.on = 1; G.cat.placeAt(r2.x + r2.w / 2, r2.surf(r2.x + r2.w / 2)); step(3); stopNow(); step(300); assert(r2.on > 0.9 && G.cat.onGround, 'tęcza czeka w zatrzymanym czasie');
+  quiet('chmury4'); const ba = G.level.platforms.find(p => p instanceof Balloon); G.cat.placeAt(ba.x + 32, ba.y - 2); step(60); render(); assert(G.cat.onGround && ba.q > 0.1, 'balon rusza');
+  step(210); assert(ba.q === 1 && G.cat.onGround && !ba.gone, 'balon u celu'); step(125); assert(ba.gone > 0 && !G.cat.onGround, 'balon pęka'); render(); step(400); assert(!ba.gone && ba.x === ba.x0, 'balon wraca');
+  quiet('chmury5'); render(); step(Math.ceil(5 / STEP)); assert(G.fails >= 1, 'śnieżyca dogania'); render(); step(1300); render();
+  G.cat.placeAt(G.goldLitter.x + 20, G.goldLitter.y + 18); step(60); render(); assert(G.litterT > 0);
+  ok('chmurki, tęcze, balony i śnieżyca działają, a moc Fuzi je zatrzymuje');
+}

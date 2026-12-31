@@ -1,0 +1,19 @@
+﻿Załączam tło z mojej gry platformowej 2D jako wzór stylu: malarska kreska, miękkie światło. W tle po prawej leci biały wieloryb. Narysuj w tym stylu nową postać: burzowego wieloryba, czyli tego samego wieloryba, który nałykał się burzy i goni bohatera przez chmury.
+
+Wygląd: ogromny latający wieloryb z ciemnych, granatowo-fioletowych chmur burzowych. Grzbiet kłębi się jak chmura, jasny brzuch w podłużne bruzdy prześwituje od środka bladożółtymi błyskawicami, oczy świecą na żółto, płetwy duże jak skrzydła. Groźny i majestatyczny, ale bajkowy i trochę zrzędliwy, bez krwi i ran. Oryginalna postać, nie wzoruj się na żadnej istniejącej postaci z gry, książki ani filmu.
+
+Jeden obraz podzielony na cztery równe pola (2 kolumny i 2 rzędy), w każdym ten sam wieloryb w innej pozie:
+- lewe górne: leci, paszcza zamknięta, płetwy uniesione
+- prawe górne: leci, paszcza lekko otwarta, płetwy opuszczone
+- lewe dolne: ryczy z szeroko otwartą paszczą, w środku widać poświatę błyskawic (pioruny z pyska dorysuję w grze)
+- prawe dolne: już po burzy: ten sam wieloryb jest biało-błękitny i puszysty, bez błyskawic, ma błogo zamknięte oczy, rumiane policzki i uśmiech wielkiej ulgi
+
+Zasady:
+- wieloryb dokładnie z boku i zwrócony w prawo;
+- w każdym polu widać tylko przód: głowę, brzuch i płetwy; tułów w lewą stronę zamienia się w kłęby chmur, bez ogona;
+- we wszystkich polach ta sama wielkość, te same proporcje i to samo miejsce głowy, po prawej stronie pola;
+- wieloryb wypełnia prawie całą wysokość pola, ale nie dotyka żadnej krawędzi i nie wchodzi do sąsiedniego pola;
+- brzegi postaci i chmur wyraźne, bez mgły, poświaty i półprzezroczystości na zewnątrz sylwetki;
+- tło w całości jednolicie jaskrawozielone (#00FF00), bez cieni, podłoża, ramek, linii między polami, szachownicy i napisów; na samym wielorybie żadnej zieleni.
+
+Zrób obraz w największej dostępnej rozdzielczości.

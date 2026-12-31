@@ -44,6 +44,15 @@ const THEMES = [
     ground: '#584452', groundDark: '#40303c', top: '#a89a28', topLight: '#e8d048' },
   { kind: 'ruins', sky: ['#141a58', '#6a6ad0'], far: '#2a2f78', near: '#181c48', particle: '#a8e8ff', ciemno: 0.6,
     ground: '#4e4048', groundDark: '#382e34', top: '#7a9a28', topLight: '#c8dc4a' },
+  // sekcja Zamek w Chmurach, poziomy 2–5: Puszyste Ogrody, Tęczowe Mosty, Balonowy Port, Ucieczka przez Śnieżycę
+  { kind: 'clouds', sky: ['#3fd0c8', '#c8f8f0'], far: '#7ab8c8', near: '#e8fffa', particle: '#ffd0ff',
+    ground: '#2c3f8c', groundDark: '#1e2c66', top: '#6ab82a', topLight: '#b0f04a' },
+  { kind: 'clouds', sky: ['#2f7ae8', '#cfe4ff'], far: '#8aa8d8', near: '#f0f6ff', particle: '#fff6b0',
+    ground: '#34447c', groundDark: '#24305c', top: '#7ac02a', topLight: '#d0f04a' },
+  { kind: 'clouds', sky: ['#4a3ac0', '#ffb8a0'], far: '#8a6ac0', near: '#e0b8e8', particle: '#ffe0a0',
+    ground: '#4a3358', groundDark: '#33223f', top: '#d8702a', topLight: '#ffb04a' },
+  { kind: 'clouds', sky: ['#0a1440', '#3a4aa8'], far: '#26358a', near: '#4a5ab0', particle: '#e8f4ff', ciemno: 0.6,
+    ground: '#22388c', groundDark: '#162560', top: '#8aa8e8', topLight: '#e0ecff' },
 ];
 
 function hash(i) {

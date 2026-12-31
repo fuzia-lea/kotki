@@ -110,6 +110,7 @@ const STONE = [
   ['#4c5a46', '#26352f', '#6fe0a0'], ['#8a6236', '#4a321c', '#ffd34a'], ['#6a4a7c', '#35264a', '#dd9ae6'], ['#2f5578', '#14304c', '#4fd4e8'],
   ['#4f86c8', '#1f3f80', '#e8f8ff'], ['#6a48a8', '#34246a', '#ff9af0'], ['#8a5a3a', '#4a2e24', '#ffc04a'], ['#4a3a7a', '#221c4c', '#ff6a7a'],
   ['#a39a8c', '#645a52', '#d8e04a'], ['#a898a8', '#64566a', '#f0b0f0'], ['#a8886a', '#5c4444', '#ffc86a'], ['#6a6a9a', '#34345e', '#a8e8ff'],
+  ['#4a62b8', '#24347a', '#a8f04a'], ['#5a6ab0', '#2c3a74', '#d0f04a'], ['#6a4a80', '#3a2450', '#ffb04a'], ['#4668c0', '#1c2f7c', '#e0ecff'],
 ];
 function drawSlab(ctx, x, y, w, h, land, seed) {
   const [a, b, edge] = STONE[land];
@@ -519,6 +520,153 @@ class Cog {
     }
     ctx.fillStyle = '#c98644'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#5c3420'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ---------------------------------------------------------------- CHMURY: miękkie chmurki, tęcze z dzwoneczkami, balony
+// Miękka chmurka: kotek powoli się w niej zapada, w końcu chmurka się rozwiewa i po chwili wraca.
+const PUFF_SINK = 20, PUFF_RISE = 34, PUFF_DEEP = 36, PUFF_BACK = 1.6;
+class Puff {
+  constructor(d) {
+    this.x = d.c * TILE; this.w = d.w * TILE; this.h = 18; this.y0 = d.r * TILE; this.dx = 0; this.seed = d.c; this.wt = hash(d.c) * 6;
+    this.reset();
+  }
+  reset() { this.deep = 0; this.ridden = 0; this.gone = 0; this.y = this.prevY = this.y0; }
+  step() { if (!this.ridden && this.deep < 1) Sfx.puff(); this.ridden = 0.06; }
+  update(dt) {
+    this.wt += dt; this.prevY = this.y;
+    if (this.gone) { if ((this.gone = Math.max(0, this.gone - dt)) === 0) this.reset(); return; }
+    this.deep = this.ridden > 0 ? this.deep + PUFF_SINK * dt : Math.max(0, this.deep - PUFF_RISE * dt);
+    this.ridden = Math.max(0, this.ridden - dt);
+    if (this.deep >= PUFF_DEEP) { this.gone = PUFF_BACK; Sfx.poof(); }
+    this.y = this.y0 + this.deep;
+  }
+  draw(ctx) {
+    const { x, w, seed } = this, k = this.deep / PUFF_DEEP, n = Math.round(w / 20);
+    const back = this.gone ? Math.max(0, 1 - this.gone / 0.4) * 0.6 : 1, blow = this.gone ? 1 - this.gone / PUFF_BACK : 0;
+    const y = this.y + Math.sin(this.wt * 1.6) * (1 - k) * 1.2;
+    ctx.save();
+    ctx.globalAlpha = this.gone ? Math.max(back, 0.8 - blow * 2.4) : 1 - k * 0.45;
+    if (this.gone && !back) ctx.translate(0, blow * 14);
+    glow(ctx, x + w / 2, y + 10, w * 0.7, '255,225,255', 0.4);
+    const blob = (dy, dr, col) => {                       // równy wierzch, pękaty spód
+      ctx.fillStyle = col; ctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const q = i / n, r = 11 + Math.sin(q * Math.PI) * 6 + hash(seed + i) * 3 + dr, bx = x + 9 + (w - 18) * q + (this.gone && !back ? (q - 0.5) * blow * 90 : 0);
+        ctx.moveTo(bx + r, y + r + dy - 1); ctx.arc(bx, y + r + dy - 1, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    };
+    blob(5, 1, '#b9a6ea'); blob(1, 0, '#efe4ff'); blob(-1, -3, '#ffffff');
+    if (!this.gone) {                                     // śpiąca buźka: pod kotkiem otwiera zdziwione oczka
+      const cx = x + w / 2, fy = y + 13;
+      ctx.fillStyle = 'rgba(255,150,195,0.65)'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + s * 14, fy + 4, 4, 2.4, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = ctx.fillStyle = '#6b5aa8'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+      for (const s of [-1, 1]) { ctx.beginPath(); if (this.deep > 2) { ctx.arc(cx + s * 7, fy, 1.9, 0, Math.PI * 2); ctx.fill(); } else { ctx.arc(cx + s * 7, fy - 1, 3, 0.2, Math.PI - 0.2); ctx.stroke(); } }
+      ctx.beginPath(); if (this.deep > 2) { ctx.ellipse(cx, fy + 5.5, 1.8, 2.4, 0, 0, Math.PI * 2); ctx.fill(); } else { ctx.arc(cx, fy + 3, 2.4, 0.3, Math.PI - 0.3); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+
+// Tęcza: most po łuku. Pojawia się po dotknięciu dzwoneczka na `czas` sekund, przed zniknięciem mruga.
+const RAINBOW_WARN = 1.2, RAINBOW = ['#ff5a6e', '#ff9a3c', '#ffe14a', '#5fdc6a', '#4ac8ff', '#6a7cff', '#c06aff'];
+class Rainbow {
+  constructor(d) {
+    this.x = d.c * TILE; this.w = d.w * TILE; this.y0 = d.r * TILE; this.up = d.up * TILE; this.rise = d.dr * TILE; this.h = 14;
+    this.time = d.czas; this.dx = 0; this.on = 0; this.k = 0; this.touch = null;
+    this.y = this.prevY = this.y0 - this.up - Math.max(0, -this.rise);
+    this.bells = d.bells.map(b => ({ x: b.c * TILE + 3, y: b.r * TILE - 8, w: TILE - 6, h: TILE + 8, swing: 0 }));
+  }
+  get gone() { return this.on <= 0; }
+  surf(cx) { const q = Math.max(0, Math.min(1, (cx - this.x) / this.w)); return this.y0 + this.rise * q - this.up * 4 * q * (1 - q); }   // wysokość łuku pod kotkiem
+  reset() { this.on = 0; this.touch = null; }
+  step() {}
+  update(dt) {
+    const before = Math.ceil(this.on * 3);
+    if (this.on > 0) { this.on = Math.max(0, this.on - dt); if (this.on && this.on < RAINBOW_WARN && Math.ceil(this.on * 3) !== before) Sfx.tick(before); }
+  }
+  ring(cat, dt) {                                         // osobno od update(): potrzebuje kotka
+    let hit = null;
+    for (const b of this.bells) { if (overlap(cat, b)) hit = b; b.swing = Math.max(0, b.swing - dt); }
+    if (hit) { if (this.touch !== hit) { hit.swing = 1.4; Sfx.bell(); } this.on = this.time; }
+    this.touch = hit;
+    this.k += ((this.on > 0 ? 1 : 0) - this.k) * Math.min(1, dt * 7);
+  }
+  arc(ctx, off, q1 = 1) {
+    ctx.beginPath();
+    for (let i = 0; i <= 24; i++) { const x = this.x + this.w * i / 24 * q1; ctx.lineTo(x, this.surf(x) + off); }
+  }
+  draw(ctx, t) {
+    ctx.save(); ctx.lineCap = 'butt';
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2; ctx.setLineDash([3, 7]); this.arc(ctx, 2); ctx.stroke(); ctx.setLineDash([]);   // zarys: tu będzie most
+    if (this.k > 0.02) {
+      const warn = this.on > 0 && this.on < RAINBOW_WARN;
+      ctx.globalAlpha = Math.min(1, this.k * 1.2) * (warn ? 0.6 + 0.4 * Math.cos(this.on * 24) : 1);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 24; this.arc(ctx, 9); ctx.stroke();
+      RAINBOW.forEach((c, i) => { ctx.strokeStyle = c; ctx.lineWidth = 3; this.arc(ctx, 1.5 + i * 2.5); ctx.stroke(); });
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.4; this.arc(ctx, 0.4); ctx.stroke();
+      for (let i = 0; i < 9; i++) {                       // iskierki płynące po łuku
+        const p = (t * 0.3 + i / 9) % 1, x = this.x + this.w * p, a = Math.sin(p * Math.PI), y = this.surf(x) - 3 - hash(i) * 9;
+        ctx.fillStyle = `rgba(255,255,255,${a})`; ctx.fillRect(x - 2.5 * a, y, 5 * a, 1); ctx.fillRect(x - 0.5, y - 2.5 * a, 1, 5 * a);
+      }
+      ctx.globalAlpha = 1;
+    }
+    for (const b of this.bells) {
+      const cx = b.x + b.w / 2, by = b.y + 6, lit = this.on > 0, a = b.swing > 0 ? Math.sin(b.swing * 18) * 0.45 * b.swing : Math.sin(t * 1.7 + cx) * 0.05;
+      glow(ctx, cx, by + 14, 30, '255,225,120', (lit ? 0.7 : 0.4) + Math.sin(t * 3 + cx) * 0.08);
+      ctx.save(); ctx.translate(cx, by); ctx.rotate(a);
+      ctx.strokeStyle = '#ff7ab8'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(-5, 0, 5, 3, 0.5, 0, Math.PI * 2); ctx.ellipse(5, 0, 5, 3, -0.5, 0, Math.PI * 2); ctx.stroke();   // kokardka
+      const g = ctx.createLinearGradient(-11, 0, 11, 0); g.addColorStop(0, '#fff3a8'); g.addColorStop(0.45, '#ffcf3a'); g.addColorStop(1, '#c9781a');
+      ctx.fillStyle = '#a85a14'; ctx.beginPath(); ctx.arc(0, 25, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = g; ctx.strokeStyle = '#8a4a10'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-11, 23); ctx.quadraticCurveTo(-8, 18, -7, 11); ctx.quadraticCurveTo(-6, 3, 0, 3); ctx.quadraticCurveTo(6, 3, 7, 11); ctx.quadraticCurveTo(8, 18, 11, 23); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      if (b.swing > 0) { ctx.strokeStyle = `rgba(255,240,170,${b.swing / 1.4})`; ctx.lineWidth = 1.5; const r = (1.4 - b.swing) * 40 + 12; ctx.beginPath(); ctx.arc(cx, by + 14, r, -0.7, 0.7); ctx.moveTo(cx - r * 0.76, by + 14 + r * 0.64); ctx.arc(cx, by + 14, r, Math.PI - 0.7, Math.PI + 0.7); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+}
+
+// Balon z koszem: rusza z kotkiem jak książka, a u celu po chwili pęka i wraca na start.
+const BALLOON_HOLD = 1, BALLOON_BACK = 1.8;
+class Balloon extends FlyBook {
+  constructor(d) { super(d); this.hue = d.c % 4; }
+  reset() { super.reset(); this.hold = 0; this.gone = 0; this.popped = false; }
+  step() { if (!this.ridden && this.q === 0) Sfx.balloon(); this.ridden = 1; }
+  update(dt) {
+    if (this.gone) {
+      this.dx = 0;
+      if ((this.gone = Math.max(0, this.gone - dt)) === 0) { this.reset(); this.x = this.x0; this.y = this.prevY = this.y0; }
+      return;
+    }
+    const on = this.ridden;
+    super.update(dt);
+    this.hold = on && this.q >= 1 ? this.hold + dt : 0;
+    if (this.hold >= BALLOON_HOLD) { this.gone = BALLOON_BACK; this.popped = true; Sfx.pop(); }   // popped: gra dorysuje strzępki
+  }
+  draw(ctx, t) {
+    const { x, w } = this, cx = x + w / 2, sway = Math.sin(t * 1.5 + this.x0) * 2, warn = this.hold > 0 ? Math.sin(t * 60) * this.hold * 2 : 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';                        // tor lotu
+    for (let i = 0; i <= 8; i++) { ctx.beginPath(); ctx.arc(this.x0 + w / 2 + this.mx * i / 8, this.y0 + 8 + this.my * i / 8, 1.3, 0, Math.PI * 2); ctx.fill(); }
+    if (this.gone) return;
+    const [a, b] = [['#ff6a8e', '#fff1dc'], ['#4ab0ff', '#fff3c0'], ['#ffb03a', '#fff6e0'], ['#a878f0', '#ffe0f4']][this.hue];
+    const y = this.y, r = 34 * (1 + this.hold * 0.12), by = y - 92, bx = cx + sway + warn;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(90,55,40,0.8)'; ctx.lineWidth = 1.2;
+    for (const [u, v] of [[-1, -0.55], [-0.35, -0.2], [0.35, 0.2], [1, 0.55]]) { ctx.beginPath(); ctx.moveTo(cx + u * (w / 2 - 3), y + 1); ctx.lineTo(bx + v * r * 0.8, by + r * 0.95); ctx.stroke(); }
+    const shape = () => { ctx.beginPath(); ctx.moveTo(bx - 11, by + r * 1.15); ctx.bezierCurveTo(bx - r * 1.35, by + r * 0.35, bx - r * 1.15, by - r, bx, by - r); ctx.bezierCurveTo(bx + r * 1.15, by - r, bx + r * 1.35, by + r * 0.35, bx + 11, by + r * 1.15); ctx.closePath(); };
+    shape(); ctx.save(); ctx.clip();
+    ctx.fillStyle = b; ctx.fillRect(bx - 50, by - 50, 100, 110);
+    ctx.fillStyle = a; for (const s of [-0.95, 0, 0.95]) { ctx.beginPath(); ctx.ellipse(bx + s * r * 0.95, by, r * (s ? 0.3 : 0.26), r * 1.35, 0, 0, Math.PI * 2); ctx.fill(); }
+    const g = ctx.createRadialGradient(bx - r * 0.4, by - r * 0.45, 3, bx, by, r * 1.35); g.addColorStop(0, 'rgba(255,255,255,0.6)'); g.addColorStop(0.45, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(60,20,70,0.45)');
+    ctx.fillStyle = g; ctx.fillRect(bx - 50, by - 50, 100, 110); ctx.restore();
+    ctx.strokeStyle = 'rgba(80,35,60,0.7)'; ctx.lineWidth = 1.3; shape(); ctx.stroke();
+    const k = ctx.createLinearGradient(0, y, 0, y + 15); k.addColorStop(0, '#d89a56'); k.addColorStop(1, '#8a5228');           // kosz
+    ctx.fillStyle = k; roundRect(ctx, x + 2, y + 1, w - 4, 14, 5);
+    ctx.strokeStyle = 'rgba(80,42,18,0.6)'; ctx.lineWidth = 1; for (let i = 1; i < 8; i++) { ctx.beginPath(); ctx.moveTo(x + 2 + i * (w - 4) / 8, y + 3); ctx.lineTo(x + 2 + i * (w - 4) / 8, y + 14); ctx.stroke(); }
+    ctx.fillStyle = '#f3c482'; roundRect(ctx, x, y - 1, w, 4, 2);
     ctx.restore();
   }
 }

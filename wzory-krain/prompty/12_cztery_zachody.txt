@@ -1,0 +1,18 @@
+﻿Załączam tło z mojej gry platformowej 2D. Potraktuj je jako wzór stylu: te same miękkie sylwetki, mgła między planami, świecące błękitne rośliny i ciepłe światło zachodu. Dodaj trochę więcej głębi i szczegółów. Nie kopiuj jego układu.
+
+Wygeneruj jeden obraz w formacie 16:9, podzielony dokładnie na cztery równe części (2 na 2). Każda część to osobne, kompletne tło 16:9 z innym miejscem tej samej krainy. Od pierwszej do czwartej części zapada noc. Części mają stykać się bezpośrednio, bez ramek, odstępów, linii i napisów.
+
+Lewa górna: HUŚTAWKI O ZMIERZCHU. Tuż po zachodzie słońca: brzoskwinia, malina i ciepły fiolet. Dolina ogromnych starych drzew z szerokimi koronami, z gałęzi zwisają pnącza i małe świecące lampiony, w oddali jezioro z odbiciem nieba. Bez huśtawek.
+Prawa górna: DESZCZ GWIAZD. Późny zmierzch: turkus, indygo i różowa łuna nisko nad horyzontem. Wzgórza z ruinami starego obserwatorium z kopułą, na niebie kilka delikatnych, dalekich smug spadających gwiazd.
+Lewa dolna: SŁOŃCE I KSIĘŻYC. Niezwykła chwila, gdy słońce i księżyc widać razem: po lewej stronie środka nisko złote słońce, po prawej stronie środka wysoko srebrny księżyc, między nimi niebo płynnie przechodzi ze złota w granat. W oddali świątynia z wielkim kamiennym zegarem słonecznym.
+Prawa dolna: BRAMA NOCY. Głęboka noc: granat, fiolet i srebro, na niebie ogromna Droga Mleczna. W oddali wielka kamienna brama, przez którą prześwituje gwiezdne światło. Nastrój przygody i tajemnicy, nie horroru.
+
+Zasady dla każdej z czterech części:
+- widok dokładnie z boku, jak w grze platformowej;
+- na samym dole równy, poziomy pas ziemi przez całą szerokość, bez dziur, schodów i pagórków; zajmuje dolne 16% wysokości; wierzch to krótka, jasno podświetlona trawa, pod nią ciemniejsza ziemia z kamieniami; w każdej części w kolorach tego miejsca;
+- górna krawędź tego pasa wyraźna, prawie prosta i niczym niezasłonięta;
+- tło nad pasem spokojniejsze i mniej kontrastowe, w średnich tonach, nigdzie prawie czarne: będą na nim biegać czarny, szary i rudy kot, i każdy musi być dobrze widoczny;
+- najciekawszy element blisko środka, a przy lewej i prawej krawędzi tylko zwykłe niebo i dalekie wzgórza, żeby obraz dało się powtarzać w poziomie;
+- bez postaci, zwierząt, przedmiotów do zbierania, pustych platform w powietrzu, napisów i znaków wodnych.
+
+Zrób obraz w największej dostępnej rozdzielczości.

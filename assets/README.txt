@@ -136,6 +136,12 @@ Ruiny Zamku, poziomy 2–5 (zestawy 14–17):
   python narzedzia/tlo_krainy.py "assets/oryginaly/ruiny_ogrody.png" --kraina 15 --trawa 387 --kamienie 419 --koniec 464 --przejscie 45 --obetnij 3 --fredzle-kolor
   python narzedzia/tlo_krainy.py "assets/oryginaly/ruiny_zegary.png" --kraina 16 --trawa 409 --kamienie 440 --koniec 464 --przejscie 45 --obetnij 3 --fredzle-kolor
   python narzedzia/tlo_krainy.py "assets/oryginaly/ruiny_pelnia.png" --kraina 17 --trawa 401 --kamienie 432 --koniec 464 --przejscie 45 --obetnij 3 --fredzle-kolor
+Zamek w Chmurach, poziomy 2–5 (zestawy 18–21; zimowe tło najpierw zamienione w noc):
+  python narzedzia/noc.py "wzory-krain/chmurne wyspy/5_ucieczka_przez_burze.png" assets/oryginaly/chmury_sniezyca.png --trawa 375
+  python narzedzia/tlo_krainy.py assets/oryginaly/chmury_ogrody.png --kraina 18 --trawa 376 --kamienie 409 --koniec 464 --lustro --obetnij 4 --fredzle-kolor
+  python narzedzia/tlo_krainy.py assets/oryginaly/chmury_mosty.png --kraina 19 --trawa 397 --kamienie 429 --koniec 464 --lustro --obetnij 4 --fredzle-kolor
+  python narzedzia/tlo_krainy.py assets/oryginaly/chmury_port.png --kraina 20 --trawa 397 --kamienie 429 --koniec 464 --lustro --obetnij 4 --fredzle-kolor
+  python narzedzia/tlo_krainy.py assets/oryginaly/chmury_sniezyca.png --kraina 21 --trawa 374 --kamienie 409 --koniec 464 --lustro --obetnij 4 --fredzle-kolor
 Widmowy smok (dragon.png, 4 klatki 768x512, wyrównane do obroży):
   python narzedzia/smok.py assets/oryginaly/smok.png
 Menu i zakończenie: bg_menu.png = kopia assets/oryginaly/menu_drzewo.png (1672x941, bez kafelków).

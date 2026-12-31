@@ -1,0 +1,18 @@
+﻿Załączam tło z mojej gry platformowej 2D. Potraktuj je jako wzór stylu: ta sama malarska kreska, miękkie światło, głębia i poziom szczegółów. Nie kopiuj jego układu.
+
+Wygeneruj jeden obraz w formacie 16:9, podzielony dokładnie na cztery równe części (2 na 2). Każda część to osobne, kompletne tło 16:9 z innym miejscem tej samej baśniowej krainy w chmurach. Części mają stykać się bezpośrednio, bez ramek, odstępów, linii i napisów.
+
+Lewa górna: PUSZYSTE OGRODY. Poranek: jasny róż, mięta i kremowa biel. Latające ogrody na obłokach, kwitnące drzewa, pnącza zwisające z chmur, małe wodospady, płatki kwiatów w powietrzu.
+Prawa górna: DZWONNE WIEŻE. Jasny dzień: turkus, błękit i złoto. Smukłe białe wieże podniebnego zamku ze złotymi dzwonami, wysokie okna, w oddali delikatna mgiełka i promienie słońca. Bez tęczy.
+Lewa dolna: BALONOWY PORT. Zachód słońca: koral, pomarańcz i śliwkowy fiolet. Podniebna przystań z drewnianymi pomostami i lampionami, daleko w tle małe balony i sterowce.
+Prawa dolna: SERCE BURZY. Noc: ciemny granat i fiolet z jasnymi, bladożółtymi błyskami. Ogromne burzowe chmury, wieże zamku w oddali, kilka gwiazd w przerwie między chmurami, odległe błyskawice. Nastrój przygody, nie horroru.
+
+Zasady dla każdej z czterech części:
+- widok dokładnie z boku, jak w grze platformowej;
+- na samym dole równy, poziomy pas ziemi z gęstych, zwartych chmur przez całą szerokość, bez dziur, schodów i pagórków; zajmuje dolne 16% wysokości; wierzch jasny i puszysty, pod nim chmury trochę ciemniejsze; w każdej części w kolorach tego miejsca;
+- górna krawędź tego pasa wyraźna, prawie prosta i niczym niezasłonięta;
+- tło nad pasem spokojniejsze i trochę mniej kontrastowe, wyraźnie odcinające się od pasa, żeby postacie były dobrze widoczne;
+- najciekawszy element blisko środka, a przy lewej i prawej krawędzi tylko zwykłe niebo i chmury, żeby obraz dało się powtarzać w poziomie;
+- bez postaci, zwierząt, wielorybów, przedmiotów do zbierania, pustych platform w powietrzu, napisów i znaków wodnych.
+
+Zrób obraz w największej dostępnej rozdzielczości.

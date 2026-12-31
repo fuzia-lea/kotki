@@ -93,7 +93,7 @@ class Cat {
     // jazda na ruchomej płycie
     if (this.ride) {
       if (this.ride.gone) this.ride = null;
-      else { this.x += this.ride.dx; this.y = this.ride.y - this.h; }
+      else { this.x += this.ride.dx; this.y = (this.ride.surf ? this.ride.surf(this.cx) : this.ride.y) - this.h; }
     }
 
     // zryw (Szprotek)
@@ -169,13 +169,15 @@ class Cat {
 
   // Platformy jednostronne: liczy się tylko opadanie na wierzch.
   landOnPlatforms(level) {
+    const was = this.ride;
     this.ride = null;
     if (this.vy < 0) return;
     for (const pl of level.platforms) {
       if (pl.gone) continue;
       if (this.x + this.w * 0.85 < pl.x || this.x + this.w * 0.15 > pl.x + pl.w) continue;
-      if (this.prevBottom > Math.max(pl.y, pl.prevY) + 4 || this.bottom < pl.y) continue;
-      this.y = pl.y - this.h;
+      const top = pl.surf ? pl.surf(this.cx) : pl.y;            // tęcza jest wygięta: wysokość zależy od miejsca
+      if (this.prevBottom > (pl.surf ? top : Math.max(pl.y, pl.prevY)) + 4 || this.bottom + (pl.surf && was === pl ? 5 : 0) < top) continue;
+      this.y = top - this.h;
       this.vy = 0;
       this.onGround = true;
       this.ride = pl;
@@ -756,6 +758,7 @@ const RUNE_COLORS = [
   '255,207,58', '255,207,58', '255,207,58', '255,207,58',   // zestawy grafik 6–9: poziomy 2–5 Zaczarowanego Lasu
   '53,240,216', '53,240,216', '53,240,216', '53,240,216',   // zestawy 10–13: poziomy 2–5 Kryształowych Jaskiń
   '255,122,46', '255,122,46', '255,122,46', '255,122,46',   // zestawy 14–17: poziomy 2–5 Ruin Zamku
+  '255,95,208', '255,95,208', '255,95,208', '255,95,208',   // 18–21: poziomy 2–5 Zamku w Chmurach
 ];
 function runeColorHex(land) {
   return '#' + RUNE_COLORS[land].split(',').map(v => (+v).toString(16).padStart(2, '0')).join('');

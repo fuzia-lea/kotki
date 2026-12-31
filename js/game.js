@@ -254,7 +254,7 @@ function drawPieces(ctx) {
   }
 }
 
-const DUST_COLORS = ['#cdb48c', '#b7a6e6', '#d4c3bb', '#ffffff', '#d8c8a8', '#a9d8c0', '#e8c878', '#d9b0e6', '#9adcec', '#e8f8ff', '#cfa0f0', '#ffcf7a', '#d86a90', '#d8e08a', '#e0d8a0', '#ecd08a', '#b8d08a'];
+const DUST_COLORS = ['#cdb48c', '#b7a6e6', '#d4c3bb', '#ffffff', '#d8c8a8', '#a9d8c0', '#e8c878', '#d9b0e6', '#9adcec', '#e8f8ff', '#cfa0f0', '#ffcf7a', '#d86a90', '#d8e08a', '#e0d8a0', '#ecd08a', '#b8d08a', '#d8f0b8', '#e4f0b0', '#ffd0a0', '#f0f6ff'];
 
 function burst(x, y, color, n = 12, speed = 120) {
   for (let i = 0; i < n; i++) {
@@ -293,7 +293,7 @@ function respawn() {
   c.invuln = 1.2;
   for (const st of G.level.stalactites) st.reset();
   for (const g of G.level.gates) g.reset();
-  for (const p of G.level.platforms) if (p instanceof FlyBook) p.reset();
+  for (const p of G.level.platforms) if (p instanceof FlyBook || p instanceof Puff || p instanceof Rainbow) p.reset();
   c.timeCd = 0;                             // po wpadce moc jest od razu gotowa
   if (LEVELS[G.levelIndex].escape) {      // ucieczka rusza od kamienia, z chwilą na oddech
     G.scroll = Math.max(0, c.cx - 230);
@@ -378,7 +378,11 @@ function updatePlay(dt) {
   const stopped = timeStopped(), wdt = stopped ? 0 : dt;   // wdt – upływ czasu świata (bez kotka)
   G.levelTime += wdt;
 
-  for (const pl of level.platforms) pl.update(wdt);
+  for (const pl of level.platforms) {
+    pl.update(wdt);
+    if (pl.popped) { pl.popped = false; for (const col of ['#ff6a8e', '#ffd34a', '#4ab0ff', '#ffffff']) burst(pl.x + pl.w / 2, pl.y - 90, col, 8, 170); }   // balon pękł
+  }
+  for (const rb of level.rainbows) rb.ring(c, dt);
   for (const g of level.gates) g.update(wdt, dt, c);
   for (const st of level.stalactites) if (st.fall(wdt, level, c)) {
     Sfx.shatter(); shake(3);
@@ -568,9 +572,9 @@ function updatePlay(dt) {
     G.rumbleT -= wdt;
     const goni = LEVELS[G.levelIndex].goni;
     if (G.rumbleT <= 0) {
-      if (goni === 'lawina') { Sfx.lawina(); shake(2.5); G.rumbleT = 1.1; } else if (goni === 'smok') G.rumbleT = 9; else { Sfx.rumble(); G.rumbleT = 2.6; }
+      if (goni === 'lawina') { Sfx.lawina(); shake(2.5); G.rumbleT = 1.1; } else if (goni === 'smok') G.rumbleT = 9; else if (goni === 'sniezyca') { Sfx.blizzard(); G.rumbleT = 1.7; } else { Sfx.rumble(); G.rumbleT = 2.6; }
     }
-    if (c.cx < G.scroll + 14) { fail({ lawina: 'Lawina cię dopadła!', smok: 'Smok cię dogonił!' }[goni] || 'Dogoniła cię!'); return; }
+    if (c.cx < G.scroll + 14) { fail({ lawina: 'Lawina cię dopadła!', smok: 'Smok cię dogonił!', sniezyca: 'Śnieżyca cię zasypała!' }[goni] || 'Dogoniła cię!'); return; }
   }
 
   // sraczka
@@ -624,7 +628,7 @@ function updateEffects(dt) {
 
 function update(dt) {
   G.t += dt;
-  if (!timeStopped()) { G.wt += dt; if (LEVELS[G.levelIndex].goni === 'smok') updateDragon(G, dt); }
+  if (!timeStopped()) { if (G.state === 'play' && LEVELS[G.levelIndex].snieg && Math.floor(G.wt / FLASH_EVERY) !== Math.floor((G.wt + dt) / FLASH_EVERY)) Sfx.thunder(); G.wt += dt; if (LEVELS[G.levelIndex].goni === 'smok') updateDragon(G, dt); }
   G.stateT += dt;
   G.iris = Math.min(1, G.iris + dt / 0.45);
   if (G.toasts.length && (G.toasts[0].t += dt) > 3.4) G.toasts.shift();
@@ -833,6 +837,8 @@ function renderWorld() {
   const escape = LEVELS[G.levelIndex].escape;
   const wt = G.wt;
   drawBackground(ctx, G.land, camX, camY, wt);
+  const snieg = LEVELS[G.levelIndex].snieg;
+  if (snieg) drawLightning(ctx, wt);
 
   ctx.save();
   ctx.translate(-camX, -camY);
@@ -911,6 +917,7 @@ function renderWorld() {
   ctx.globalAlpha = 1;
   ctx.restore();
 
+  if (snieg) drawSnow(ctx, wt, camX);
   if (escape && !G.wave) drawChaser(ctx, wt, LEVELS[G.levelIndex]);
   drawHUD(ctx, G);
   if (G.state === 'play') drawHint(ctx, G);

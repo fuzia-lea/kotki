@@ -16,7 +16,7 @@ function parseLevel(def, index) {
     pxW: w * TILE, pxH: h * TILE,
     solid: new Uint8Array(w * h),
     ice: new Uint8Array(w * h),               // pola pokryte lodem (I): twarde i śliskie
-    hazards: [], spawn: null, objects: [], platforms: [], winds: [], stalactites: [], gates: [],
+    hazards: [], spawn: null, objects: [], platforms: [], winds: [], stalactites: [], gates: [], rainbows: [],
   };
   for (let r = 0; r < h; r++) {
     for (let c = 0; c < w; c++) {
@@ -47,6 +47,10 @@ function parseLevel(def, index) {
   for (const d of def.blinks || []) level.platforms.push(new Blink(d));
   for (const d of def.books || []) level.platforms.push(new FlyBook(d));
   for (const d of def.wheels || []) for (let i = 0; i < d.n; i++) level.platforms.push(new Cog(d, i, level.index));
+  for (const d of def.puffs || []) level.platforms.push(new Puff(d));
+  for (const d of def.balloons || []) level.platforms.push(new Balloon(d));
+  level.rainbows = (def.rainbows || []).map(d => new Rainbow(d));
+  level.platforms.push(...level.rainbows);
   for (const d of def.gates || []) level.gates.push(new Gate(d));
   level.stalactites = level.stalactites.map(d => new Stalactite(d));
   level.platforms.push(...level.stalactites);     // po upadku można na nich stanąć

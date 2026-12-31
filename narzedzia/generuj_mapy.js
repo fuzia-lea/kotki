@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 function L(w, h = 14) {
   const g = Array.from({ length: h }, () => Array(w).fill('.'));
-  const movers = [], winds = [], logs = [], leaves = [], blinks = [], gates = [], books = [], wheels = [];
+  const movers = [], winds = [], logs = [], leaves = [], blinks = [], gates = [], books = [], wheels = [], puffs = [], rainbows = [], balloons = [];
   const api = {
     // krusząca się platforma
     crumble(c0, c1, y) { for (let c = c0; c <= c1; c++) { if (g[h - y][c] !== '.') throw new Error(`zajete = c${c} y${y}`); g[h - y][c] = '='; } return api; },
@@ -30,6 +30,16 @@ function L(w, h = 14) {
     book(c, y, dc, dy, czas) { books.push({ c, r: h - y, dc, dr: -dy, czas }); return api; },
     // koło zębate: oś w kolumnie c na wysokości y, promień R, n podestów, obrót w `czas` s
     wheel(c, y, R, n, czas) { wheels.push({ c, r: h - y, R, n, czas }); return api; },
+    // miękka chmurka: zapada się pod kotkiem, w końcu się rozwiewa
+    puff(c, w, y) { puffs.push({ c, r: h - y, w }); return api; },
+    // tęcza od brzegu kolumny c przez w pól: zaczyna się na wysokości y, kończy na y+dy, w środku wygięta o `up`; dzwoneczki [[c, y], …], trwa `czas` s
+    rainbow(c, y, w, up, dy, czas, bells) {
+      if (Math.abs(dy) >= up * 4) throw new Error(`tęcza c${c}: za mało wygięta`);
+      for (const [a, b] of bells) if (g[h - 1 - b][a] !== '.') throw new Error(`dzwonek c${a} y${b}`);
+      rainbows.push({ c, r: h - y, w, up, dr: -dy, czas, bells: bells.map(([a, b]) => ({ c: a, r: h - 1 - b })) }); return api;
+    },
+    // balon z koszem (2 pola): z kotkiem leci o dc kolumn i dy rzędów w górę w `czas` s, u celu po 1 s pęka
+    balloon(c, y, dc, dy, czas) { balloons.push({ c, r: h - y, dc, dr: -dy, czas }); return api; },
     // słup wiatru: kolumny c0..c1, od dołu mapy do rzędu yTop włącznie
     wind(c0, c1, yTop) { winds.push({ c: c0, r: h - 1 - yTop, w: c1 - c0 + 1, h: yTop + 1 }); return api; },
     ground(c0, c1, y) { for (let c = c0; c <= c1; c++) for (let r = h - y; r < h; r++) g[r][c] = '#'; return api; },
@@ -37,7 +47,7 @@ function L(w, h = 14) {
     ceil(c0, c1, rows) { for (let c = c0; c <= c1; c++) for (let r = 0; r < rows; r++) g[r][c] = '#'; return api; },
     at(ch, c, y) { if (g[h - 1 - y][c] !== '.') throw new Error(`zajete ${ch} c${c} y${y}`); g[h - 1 - y][c] = ch; return api; },
     row(ch, c0, c1, y) { for (let c = c0; c <= c1; c++) api.at(ch, c, y); return api; },
-    out() { return { map: g.map(r => r.join('')), movers, winds, logs, leaves, blinks, gates, books, wheels }; },
+    out() { return { map: g.map(r => r.join('')), movers, winds, logs, leaves, blinks, gates, books, wheels, puffs, rainbows, balloons }; },
   };
   return api;
 }
@@ -286,6 +296,64 @@ levels.push(L(110)
   .at('T', 98, 3).at('M', 100, 3).at('T', 102, 3).at('K', 104, 3).at('T', 106, 3)
   .out());
 
+// Chmury 2. Puszyste Ogrody – miękkie chmurki, w których kotek się zapada
+levels.push(L(106)
+  .ground(0, 12, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).at('M', 10, 3)
+  .puff(14, 3, 3).at('T', 15, 5).puff(19, 3, 4).at('T', 20, 6)
+  .ground(24, 36, 3).at('R', 25, 3).at('T', 27, 3).at('X', 29, 3).at('K', 33, 3).at('T', 35, 3)
+  .plat(28, 30, 6).at('T', 29, 6).puff(32, 3, 8).plat(36, 38, 10).at('Z', 37, 10)
+  .puff(38, 3, 4).at('T', 39, 5).puff(43, 3, 6).at('T', 44, 7).puff(48, 3, 5).at('T', 49, 6).at('W', 46, 9)
+  .ground(53, 66, 4).at('R', 54, 4).row('^', 57, 58, 4).at('T', 57, 7).at('T', 60, 4).at('X', 62, 4).at('M', 64, 4).at('K', 65, 4)
+  .plat(60, 62, 7).at('T', 61, 7)
+  .puff(67, 3, 5).at('T', 68, 6).puff(72, 3, 7).at('T', 73, 8).puff(76, 3, 10).at('Z', 77, 11)
+  .ground(80, 92, 4).at('R', 81, 4).at('T', 83, 4).row('^', 85, 86, 4).at('T', 85, 7).at('T', 88, 4).at('W', 89, 6).at('X', 90, 4).at('T', 92, 4).at('K', 91, 4)
+  .puff(94, 3, 4).at('T', 95, 5)
+  .ground(98, 105, 3).at('R', 99, 3).at('T', 101, 3).at('T', 104, 3).puff(99, 3, 6).plat(103, 105, 9).at('Z', 104, 9)
+  .out());
+
+// Chmury 3. Tęczowe Mosty – dzwoneczki i znikające tęcze
+levels.push(L(112)
+  .ground(0, 13, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).rainbow(14, 3, 8, 1.2, 0, 4, [[11, 3], [25, 3]]).at('T', 18, 5)
+  .ground(22, 36, 3).at('R', 23, 3).at('T', 27, 3).at('M', 29, 3).at('X', 31, 3).at('T', 33, 3).at('K', 35, 3)
+  .plat(29, 32, 6).at('T', 30, 6).rainbow(33, 6, 8, 1.2, 3, 4, [[32, 6], [42, 9]]).plat(41, 44, 9).at('Z', 44, 9)
+  .rainbow(37, 3, 9, 1.4, 1, 4, [[36, 3], [49, 4]]).at('T', 41, 6)
+  .ground(46, 60, 4).at('R', 47, 4).row('^', 51, 52, 4).at('T', 51, 7).at('T', 55, 4).at('W', 56, 6).at('T', 58, 4)
+  .rainbow(61, 4, 8, 1.2, 0, 3.5, [[60, 4], [70, 4]]).at('T', 65, 6)
+  .ground(69, 72, 4).at('T', 71, 4).plat(69, 71, 8).at('Z', 70, 8).rainbow(73, 4, 8, 1.2, 0, 3.5, [[72, 6], [82, 4]]).at('T', 77, 6)
+  .ground(81, 95, 4).at('R', 83, 4).at('T', 84, 4).at('X', 86, 4).at('T', 88, 4).at('K', 90, 4).at('T', 92, 4).at('M', 93, 4)
+  .plat(85, 88, 7).at('T', 86, 7).rainbow(89, 7, 6, 1, 2, 4, [[88, 7], [96, 9]]).plat(95, 97, 9).at('Z', 97, 9)
+  .rainbow(96, 4, 7, 1.2, -1, 3.5, [[95, 4], [104, 3]]).at('T', 99, 6)
+  .ground(103, 111, 3).at('R', 105, 3).at('T', 107, 3).at('T', 109, 3)
+  .out());
+
+// Chmury 4. Balonowy Port – balony, które pękają u celu
+levels.push(L(112)
+  .ground(0, 13, 3).at('P', 2, 3).at('T', 5, 3).at('T', 8, 3).at('M', 10, 3).balloon(15, 3, 5, 3, 2).at('T', 18, 6)
+  .ground(24, 36, 6).at('R', 25, 6).at('T', 27, 6).at('X', 29, 6).at('K', 32, 6).at('T', 34, 6).at('W', 30, 8)
+  .plat(26, 28, 9).at('T', 27, 9).balloon(30, 9, 0, 3, 1.6).plat(33, 35, 12).at('Z', 34, 12)
+  .balloon(38, 6, 6, 0, 2).at('T', 41, 7)
+  .ground(49, 62, 4).at('R', 50, 4).at('T', 52, 4).row('^', 54, 55, 4).at('T', 54, 7).at('X', 57, 4).at('T', 59, 4).at('K', 61, 4)
+  .balloon(64, 4, 4, 3, 1.8).at('T', 66, 7).at('T', 70, 8).plat(70, 72, 10).at('Z', 71, 10).balloon(73, 7, 3, -2, 1.6).at('T', 75, 8)
+  .ground(80, 92, 4).at('R', 81, 4).at('T', 83, 4).at('T', 85, 4).at('M', 87, 4).at('X', 88, 4).at('T', 90, 4).at('K', 91, 4)
+  .plat(84, 86, 7).at('T', 85, 7).balloon(88, 7, 0, 4, 1.8).plat(91, 93, 11).at('Z', 92, 11)
+  .balloon(94, 4, 5, 1, 1.8).at('T', 97, 7)
+  .ground(103, 111, 3).at('R', 104, 3).at('T', 106, 3).at('T', 108, 3).at('T', 110, 3)
+  .out());
+
+// Chmury 5. Ucieczka przez Śnieżycę – chmurki, tęcze i balon w pośpiechu
+levels.push(L(152)
+  .ground(0, 18, 3).at('P', 5, 3).at('T', 8, 3).at('T', 10, 3).at('T', 13, 3).rainbow(19, 3, 8, 1.2, 0, 3, [[16, 3], [29, 3]]).at('T', 23, 5)
+  .ground(27, 40, 3).at('T', 31, 3).row('^', 34, 34, 3).at('T', 34, 6).at('M', 37, 3).at('T', 39, 3)
+  .puff(42, 3, 3).at('T', 43, 4).puff(47, 3, 4).at('T', 48, 5).puff(52, 3, 4).at('T', 53, 5)
+  .ground(57, 70, 3).at('R', 58, 3).at('T', 60, 3).row('^', 63, 64, 3).at('T', 63, 6).at('T', 68, 3)
+  .balloon(72, 3, 5, 2, 1.2).at('T', 75, 6)
+  .ground(81, 95, 4).at('R', 82, 4).at('T', 84, 4).at('T', 87, 4).at('M', 90, 4).at('T', 92, 4)
+  .rainbow(96, 4, 8, 1.2, 0, 3, [[94, 4], [105, 4]]).at('T', 100, 6)
+  .ground(104, 112, 4).at('R', 106, 4).at('T', 108, 4).at('T', 111, 4)
+  .puff(114, 3, 4).at('T', 115, 5).puff(119, 3, 4).at('T', 120, 5)
+  .ground(124, 151, 3).at('R', 125, 3).at('T', 128, 3).row('^', 131, 131, 3).at('T', 131, 6).at('T', 135, 3).at('T', 138, 3).at('G', 144, 3)
+  .out());
+
 // 5. Kraina Zachodzącego Słońca (finał; kot 1,75 kafelka – pod platformami min. 3 wolne rzędy)
 levels.push(L(116)
   .ground(0, 12, 2).at('P', 2, 2).at('T', 5, 2).at('T', 8, 2).at('M', 10, 2)
@@ -308,7 +376,7 @@ levels.push(L(116)
 // Sekcje (krainy). Docelowo każda ma 4 poziomy i ucieczkę; na razie pełny jest Las.
 const SECTIONS = ['Zaczarowany Las', 'Kryształowe Jaskinie', 'Ruiny Zamku', 'Zamek w Chmurach', 'Kraina Zachodzącego Słońca'];
 const ID = ['las', 'jaskinie', 'ruiny', 'chmury', 'zachod'];
-// Opisy poziomów. goni = co ściga w ucieczce ('lawina', 'smok'; bez pola: zielona chmura); sekcja = numer krainy (od 0; wielkość kota), land = zestaw grafiki (bgN, tileN; od 0);
+// Opisy poziomów. goni = co ściga w ucieczce ('lawina', 'smok', 'sniezyca'; bez pola: zielona chmura); sekcja = numer krainy (od 0; wielkość kota), land = zestaw grafiki (bgN, tileN; od 0);
 // poscig = prędkość chmury [początek, przyrost] jako część prędkości kota; hints = podpowiedzi pokazywane od kolumny c.
 // W podpowiedziach {umiejetnosc} zamienia się na opis zdolności wybranego kota.
 const META = [
@@ -351,6 +419,14 @@ const META = [
     escape: true, goni: 'smok', poscig: [0.54, 0.14], grzybki: [7, 1], hints: [{ c: 0, t: 'Smok leci! Biegnij, a łapki otworzą ci bramy' }, { c: 14, t: '' }] },
   { sekcja: 3, land: 3, name: 'Zamek w Chmurach', subtitle: 'Smaczki czekają wysoko, wśród obłoków.', required: 15, par: 70, muzyka: 'chmury',
     grzybki: [3, 8, 5, 6], hints: [{ c: 0, t: '' }, { c: 14, t: 'Wskocz w podmuch wiatru, a uniesie cię do góry' }, { c: 26, t: '' }] },
+  { sekcja: 3, land: 17, name: 'Puszyste Ogrody', subtitle: 'Chmurki są mięciutkie. Wręcz podejrzanie mięciutkie.', required: 14, par: 75, muzyka: 'chmury2',
+    grzybki: [3, 6], hints: [{ c: 0, t: '' }, { c: 10, t: 'Łapki zapadają się w chmurkach. Skacz dalej, zanim się rozwieją!' }, { c: 24, t: '' }] },
+  { sekcja: 3, land: 18, name: 'Tęczowe Mosty', subtitle: 'Kto zadzwoni dzwoneczkiem, temu niebo rozwinie dywan.', required: 14, par: 80, muzyka: 'chmury3',
+    grzybki: [5, 1], hints: [{ c: 0, t: '' }, { c: 6, t: 'Dotknij dzwoneczka, a pojawi się tęcza. Nie zwlekaj, zaraz zniknie!' }, { c: 23, t: '' }] },
+  { sekcja: 3, land: 19, name: 'Balonowy Port', subtitle: 'Prosimy schować pazurki. Naprawdę prosimy.', required: 14, par: 85, muzyka: 'chmury4',
+    grzybki: [9, 4], hints: [{ c: 0, t: '' }, { c: 9, t: 'Wskocz do kosza. U celu wyskakuj szybko, bo balon pęknie!' }, { c: 24, t: '' }] },
+  { sekcja: 3, land: 20, name: 'Ucieczka przez Śnieżycę', subtitle: 'Zimno w łapki, gorąco w brzuszku. Do kuwety!', required: 0, par: 40, muzyka: 'chmury5',
+    escape: true, goni: 'sniezyca', snieg: true, poscig: [0.54, 0.14], grzybki: [10, 8], hints: [{ c: 0, t: 'Biegnij! Śnieżyca jest tuż za tobą, a dzwoneczek otworzy most' }, { c: 16, t: '' }] },
   { sekcja: 4, land: 4, name: 'Kraina Zachodzącego Słońca', subtitle: 'Słońce chowa się za horyzont. Ostatnie smaczki czekają…', required: 16, par: 75, muzyka: 'zachod',
     grzybki: [2, 9, 10, 1], hints: [] },
 ];
@@ -368,7 +444,7 @@ const HEAD = `// Poziomy gry. WYGENEROWANE przez narzedzia/generuj_mapy.js – z
 //   V  stalaktyt pod stropem
 //   P  start kotka
 // required = ile smaczków zebrać, par = czas (s) na gwiazdkę, grzybki = numery grafik mushroomN.png od lewej,
-// movers = ruchome płyty, winds = słupy wiatru, logs = pływające kłody, leaves = spadające liście, blinks = migoczące kryształy, gates = bramy z przyciskami, books = latające książki, wheels = koła zębate, hints = podpowiedzi,
+// movers = ruchome płyty, winds = słupy wiatru, logs = pływające kłody, leaves = spadające liście, blinks = migoczące kryształy, gates = bramy z przyciskami, books = latające książki, wheels = koła zębate, puffs = miękkie chmurki, rainbows = tęcze z dzwoneczkami, balloons = balony, hints = podpowiedzi,
 // sekcja = kraina (indeks w SECTIONS), land = zestaw grafiki (bgN, tileN; od 0).
 `;
 let out = HEAD + `\nconst SECTIONS = ${JSON.stringify(SECTIONS)};\n` + '\nconst LEVELS = [\n';
@@ -382,7 +458,7 @@ levels.forEach((lv, i) => {
   if (!m.escape && n.Z !== 3) throw new Error('mają być 3 złote rybki');
   out += '  {\n';
   for (const [k, v] of Object.entries(m)) out += `    ${k}: ${JSON.stringify(v)},\n`;
-  for (const k of ['movers', 'winds', 'logs', 'leaves', 'blinks', 'gates', 'books', 'wheels']) out += `    ${k}: ${JSON.stringify(lv[k])},\n`;
+  for (const k of ['movers', 'winds', 'logs', 'leaves', 'blinks', 'gates', 'books', 'wheels', 'puffs', 'rainbows', 'balloons']) out += `    ${k}: ${JSON.stringify(lv[k])},\n`;
   out += '    map: [\n';
   out += lv.map.map(r => `      '${r}',`).join('\n') + '\n    ],\n  },\n';
 });
